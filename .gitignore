@@ -6,8 +6,7 @@ __pycache__/
 .~*
 backend/app/data/profiles/
 backend/app/data/prescriptions/
-
-# 数据生成脚本的密钥与中间产物
-finetune/datagen/api_key.txt
-finetune/datagen/output/
 backend/app/data/emergency_records.json
+
+# 微调脚本与数据的离线备份包（含生成数据，不入库）
+finetune-backup-*.zip

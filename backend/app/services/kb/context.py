@@ -3,7 +3,7 @@
 build() 依次做四件事：
 1. 体质评定：把国标评分表取出来，代码查表得到每项体测成绩的得分与等级（S 条目）；
 2. 检索主题：固定主题（活动量、强度、类型、抗阻剂量、进阶、课次结构、安全、环境）
-   加上按学生情况追加的主题（体重管理、得分最低的几项短板、每项健康状况）；
+   加上按学生情况追加的主题（体重管理、得分最低的几项短板、脊柱与视力筛查异常）；
 3. 权威资料摘录：每个主题分别检索并做相关性把关（E 条目），查不到的记为未覆盖；
 4. 可选动作：按学段、器材、单人可做筛出候选集，并为每项短板检索最相关的动作。
 
@@ -31,7 +31,6 @@ STAGES = ("小学低年级", "小学高年级", "初中", "高中")
 
 # 只对得分最低的几项短板做专项检索
 _WEAK_ITEMS = 3
-_HEALTH_CONDITIONS = 6
 _NORMAL_VISION = {"", "正常", "良好", "视力正常"}
 
 
@@ -153,23 +152,19 @@ def school_stage(grade: str, age: int | None) -> str | None:
 
 
 def health_conditions(record: dict[str, Any]) -> list[str]:
-    """档案里需要在运动中留意的情况：慢病、伤病史、近期症状、脊柱与视力筛查异常。"""
+    """档案里需要在运动中留意的情况：脊柱与视力筛查异常。
+
+    疾病、伤病不在这里：有这些情况的学生过不了运动前健康筛查，不会进入处方生成。
+    """
     exam = record.get("physical_exam") or {}
-    health = record.get("health_profile") or {}
-    conditions: list[str] = [str(item).strip() for item in health.get("chronic_conditions") or []]
-    for injury in health.get("injury_history") or []:
-        if isinstance(injury, dict):
-            conditions.append(f"{injury.get('site', '')}{injury.get('type', '')}".strip() or str(injury.get("note", "")).strip())
-        else:
-            conditions.append(str(injury).strip())
-    conditions.extend(str(item).strip() for item in health.get("recent_symptoms") or [])
+    conditions: list[str] = []
     spine = str(exam.get("JZ") or "").strip()
     if spine and "未见异常" not in spine:
         conditions.append(f"脊柱筛查{spine}")
     vision = str(exam.get("JSLPJ") or "").strip()
     if vision not in _NORMAL_VISION:
         conditions.append(vision)
-    return list(dict.fromkeys(item for item in conditions if item))[:_HEALTH_CONDITIONS]
+    return conditions
 
 
 # ---------------------------------------------------------------------------

@@ -18,7 +18,7 @@ class EmbeddingTool:
     def __init__(self, settings: Settings):
         if not settings.embedding_api_key:
             raise ValueError(
-                "未配置嵌入密钥：请在 rag/.env 填 EMBEDDING_API_KEY，或在 backend/.env 填 ZHIPU_API_KEY"
+                "未配置嵌入密钥：请在 rag/.env 或 backend/.env 填 EMBEDDING_API_KEY"
             )
         self.model = settings.embedding_model
         self.dimensions = settings.embedding_dimensions
@@ -26,7 +26,8 @@ class EmbeddingTool:
         self._batch_size = settings.embedding_batch_size
         self._client = OpenAI(
             api_key=settings.embedding_api_key,
-            base_url=settings.embedding_base_url,
+            # EMBEDDING_API_URL 是完整接口地址；OpenAI SDK 只收网关根地址，自己拼 /embeddings
+            base_url=settings.embedding_api_url.removesuffix("/embeddings"),
             timeout=60,
         )
 

@@ -21,14 +21,13 @@ const EMPTY_PROFILE = {
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-/* 自行录入表单的默认值：预填李沐阳（BJ2025090314）的完整档案，
+/* 自行录入表单的默认值：预填孙浩然（BJ2025040243）的完整档案，健康筛查六项均为「没有」，
    不改任何字段直接提交也能走通保存与生成流程 */
 const DEFAULT_FORM = {
-  name: '李沐阳', gender: '男', age: '14', grade: '初二',
-  height: '168.5', weight: '72.3', fhl: '2680',
-  resting_hr: '',
-  wsm: '8.9', ldty: '185', zwtqq: '4.2', yfzts: '', wsmwfp: '',
-  yqm: '4分32秒', bbm: '', ytxs: '3', ywqz: '',
+  name: '孙浩然', gender: '男', age: '13', grade: '初一',
+  height: '160.0', weight: '68.5', fhl: '2350',
+  wsm: '9.4', ldty: '172', zwtqq: '3.5', yfzts: '', wsmwfp: '',
+  yqm: '5分05秒', bbm: '', ytxs: '1', ywqz: '',
   ...INTAKE_DEFAULTS,
 };
 
@@ -42,7 +41,8 @@ createApp({
       students: [],
       cached: {},
       selectedId: '',
-      emergency: null,
+      // 健康筛查不通过时的结论：只影响运动处方，档案理解报告照常生成
+      screening: null,
       error: '',
       loading: false,
       generating: false,
@@ -57,7 +57,7 @@ createApp({
   },
 
   computed: {
-    /* 只有画像真正就位才算有数据：急症熔断时空白版式照常降透明度，与处方报告页一致 */
+    /* 只有画像真正就位才算有数据：没有画像时空白版式照常降透明度，与处方报告页一致 */
     hasData() {
       return !!(this.profile && this.profile.generated_at);
     },
@@ -174,11 +174,11 @@ createApp({
         }
         const data = await res.json();
 
-        if (data.emergency) this.emergency = data.emergency;
+        if (data.screening) this.screening = data.screening;
         if (data.profile) {
           this.applyProfile(data.profile);
-        } else if (!data.emergency) {
-          this.error = '该学生的已有结果不含画像内容，点「生成档案理解报告」即可实时生成';
+        } else {
+          this.error = '该学生还没有档案理解报告，点「生成档案理解报告」即可实时生成';
         }
       } catch (err) {
         this.error = `载入失败：${err}`;
@@ -201,7 +201,7 @@ createApp({
       this.record = null;
       this.error = '';
       this.genError = '';
-      this.emergency = null;
+      this.screening = null;
       this.aiMessages = [];
       this.showForm = false;
       document.title = '健康档案理解';
@@ -254,10 +254,11 @@ createApp({
 
     buildRecord() {
       const f = this.form;
-      this.formError = (!f.name || !f.age || !f.height || !f.weight)
-        ? '请至少填写姓名、年龄、身高、体重'
-        : this.intakeError();
-      if (this.formError) return null;
+      if (!f.name || !f.age || !f.height || !f.weight) {
+        this.formError = '请至少填写姓名、年龄、身高、体重';
+        return null;
+      }
+      this.formError = '';
       const today = new Date().toISOString().slice(0, 10);
       return {
         student_id: '',
@@ -272,9 +273,6 @@ createApp({
           WSMCJ: f.wsm, LDTYCJ: f.ldty, ZWTQQCJ: f.zwtqq, YFZTSCJ: f.yfzts,
           WSMWFPCJ: f.wsmwfp,
           YQMCJ: f.yqm, BBMCJ: f.bbm, YTXSCJ: f.ytxs, YWQZCJ: f.ywqz,
-        },
-        health_profile: {
-          vitals: { resting_heart_rate: f.resting_hr },
         },
         ...this.intakeBlocks(),
       };
@@ -346,9 +344,9 @@ createApp({
           this.applyProfile(payload);
           this.pushAiNote('体质画像生成完成。');
           break;
-        case 'emergency':
-          this.emergency = payload;
-          this.pushAiNote('命中急症关键词，已熔断，不再调用模型。');
+        case 'screening':
+          this.screening = payload;
+          this.pushAiNote(`健康筛查结论：${payload.conclusion}。不生成运动处方，档案理解报告照常生成。`);
           break;
         case 'error':
           this.genError = payload.message;

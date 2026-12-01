@@ -2,6 +2,8 @@
 
 physical_exam / fitness_test 沿用体检结果表与体质结果表的原字段名与字符串格式，
 字段全部可选且允许空串，以容纳真实系统中的缺考、免测与缺采情况。
+health_screening / goals_and_activity / training_environment 由学生与家长在录入表单里填写；
+其中 health_screening 决定是否生成处方（见 app/services/screening.py）。
 """
 
 from __future__ import annotations
@@ -57,33 +59,42 @@ class FitnessTest(BaseModel):
     YTXSCJ: str = ""
 
 
-class InjuryRecord(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
-    site: str = ""
-    type: str = ""
-    date: str = ""
-    status: str = ""
-    note: str = ""
-
-
-class Vitals(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
-    resting_heart_rate: str = ""
-    blood_pressure: str = ""
-
-
-class HealthProfile(BaseModel):
-    """健康扩展层：体检与体质表未覆盖、但处方生成必需的信息。"""
+class HealthScreening(BaseModel):
+    """运动前健康筛查六项的答案，取值「没有」「有」「不清楚」；空串表示没有回答。"""
 
     model_config = ConfigDict(extra="allow")
 
-    chronic_conditions: list[str] = Field(default_factory=list)
-    medications: list[str] = Field(default_factory=list)
-    injury_history: list[InjuryRecord] = Field(default_factory=list)
-    recent_symptoms: list[str] = Field(default_factory=list)
-    vitals: Vitals = Field(default_factory=Vitals)
+    acute_warning: str = ""
+    exercise_cardiac_symptoms: str = ""
+    family_cardiac_history: str = ""
+    medical_restrictions: str = ""
+    injury_pain_concussion: str = ""
+    current_illness: str = ""
+
+
+class GoalsAndActivity(BaseModel):
+    """训练目标与已有运动。"""
+
+    model_config = ConfigDict(extra="allow")
+
+    goals: list[str] = Field(default_factory=list)
+    pe_classes_per_week: str = ""
+    extracurricular: str = ""
+    strength_experience: str = ""
+    likes: str = ""
+
+
+class TrainingEnvironment(BaseModel):
+    """训练环境与时间。"""
+
+    model_config = ConfigDict(extra="allow")
+
+    scenes: list[str] = Field(default_factory=list)
+    space: str = ""
+    equipment: list[str] = Field(default_factory=list)
+    supervision: str = ""
+    weeks: str = ""
+    available_time: str = ""
 
 
 class HealthRecord(BaseModel):
@@ -96,7 +107,9 @@ class HealthRecord(BaseModel):
     school: str = ""
     physical_exam: PhysicalExam = Field(default_factory=PhysicalExam)
     fitness_test: FitnessTest = Field(default_factory=FitnessTest)
-    health_profile: HealthProfile = Field(default_factory=HealthProfile)
+    health_screening: HealthScreening = Field(default_factory=HealthScreening)
+    goals_and_activity: GoalsAndActivity = Field(default_factory=GoalsAndActivity)
+    training_environment: TrainingEnvironment = Field(default_factory=TrainingEnvironment)
 
     def to_prompt_dict(self) -> dict[str, Any]:
         """送入模型的档案视图，去掉姓名与学校以减少无关个人信息。"""
@@ -105,9 +118,4 @@ class HealthRecord(BaseModel):
         data.pop("school", None)
         # 兼容旧档案：extra="allow" 会把历史数据中的处方需求残留键带出来
         data.pop("prescription_request", None)
-        # 兼容旧档案：已删除的家族病史与运动史字段不再送入模型
-        profile = data.get("health_profile")
-        if isinstance(profile, dict):
-            profile.pop("family_history", None)
-            profile.pop("exercise_history", None)
         return data

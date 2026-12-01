@@ -64,7 +64,7 @@ _query_cache: dict[str, list[float]] = {}
 def config_problem() -> str | None:
     """配置层面不能检索的原因；None 表示可以尝试连接。"""
     if not settings.embedding_api_key:
-        return "未配置嵌入密钥（EMBEDDING_API_KEY / ZHIPU_API_KEY）"
+        return "未配置嵌入密钥（EMBEDDING_API_KEY）"
     try:
         import pymilvus  # noqa: F401
     except ImportError:
@@ -192,7 +192,8 @@ def _embed_client():
     from openai import OpenAI
 
     return OpenAI(
-        base_url=settings.embedding_base_url,
+        # EMBEDDING_API_URL 是完整接口地址；OpenAI SDK 只收网关根地址，自己拼 /embeddings
+        base_url=settings.embedding_api_url.removesuffix("/embeddings"),
         api_key=settings.embedding_api_key,
         timeout=settings.kb_timeout,
         max_retries=1,

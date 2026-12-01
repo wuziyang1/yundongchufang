@@ -2,8 +2,8 @@
 
 用法：
     uv run python -u scripts/check_kb.py                         # 默认三位学生，逐个打印明细
-    uv run python -u scripts/check_kb.py BJ2025200148            # 指定学号
-    uv run python -u scripts/check_kb.py BJ2025200148 --prompt   # 再打印完整的处方 prompt
+    uv run python -u scripts/check_kb.py BJ2025040243            # 指定学号
+    uv run python -u scripts/check_kb.py BJ2025040243 --prompt   # 再打印完整的处方 prompt
     uv run python -u scripts/check_kb.py --all                   # 全部学生的主题覆盖表（标定阈值用）
 
 明细包括：知识库状态、国标查表结果、每个检索主题的最高相关性分数与命中的摘录、
@@ -30,9 +30,10 @@ from app.services.kb import context as kb_context  # noqa: E402
 from app.services.kb import rerank, store  # noqa: E402
 from app.services.kb.store import KnowledgeBaseUnavailable  # noqa: E402
 from app.services.prescription_service import parse_age  # noqa: E402
+from app.services.screening import check_screening  # noqa: E402
 
-# 李沐阳（肥胖 + 哮喘 + 踝伤）、刘星月（膝痛恢复期）、彭语嫣（肥胖 + 小腿酸痛）
-DEFAULT_STUDENTS = ["BJ2025090314", "BJ2025110267", "BJ2025200148"]
+# 孙浩然（肥胖）、陈若溪（心肺偏弱）、王子轩（小学）：健康筛查均通过，线上会生成处方
+DEFAULT_STUDENTS = ["BJ2025040243", "BJ2025070221", "BJ2025050137"]
 
 
 def _threshold_note(mode: str) -> str:
@@ -52,6 +53,8 @@ def check(student_id: str, *, show_prompt: bool) -> None:
 
     print("=" * 100)
     print(f"{student_id} {raw.get('name', '')}　学段：{context.stage}　检索耗时 {context.elapsed:.1f}s")
+    if (block := check_screening(raw)) is not None:
+        print(f"健康筛查结论「{block.conclusion}」：线上不会为该学生生成处方，以下只是知识库自检")
 
     print("\n— 体质评定（国标评分表查表）—")
     for fact in context.facts:

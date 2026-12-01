@@ -6,8 +6,8 @@
 <title>健康档案理解</title>
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/marked@12.0.2/marked.min.js"></script>
-<link rel="stylesheet" href="/static/report.css?v=20261201a" />
-<link rel="stylesheet" href="/static/profile.css?v=20261123" />
+<link rel="stylesheet" href="/static/report.css?v=20261201b" />
+<link rel="stylesheet" href="/static/profile.css?v=20261201b" />
 </head>
 <body>
 <div id="profile">
@@ -47,13 +47,19 @@
   <div class="gen-alert" v-if="error">{{ error }}</div>
   <div class="gen-alert" v-if="genError">{{ genError }}</div>
 
-  <!-- 急症熔断：第一阶段即被代码拦截，无画像可展示 -->
-  <div class="gen-alert" v-if="emergency">
-    <strong>{{ emergency.title }}</strong>
-    <p>{{ emergency.message }}</p>
-    <div>命中关键词：<span class="kw" v-for="k in emergency.matched_keywords" :key="k">{{ k }}</span></div>
-    <ul><li v-for="a in emergency.immediate_advice" :key="a">{{ a }}</li></ul>
-    <p>{{ emergency.next_step }}</p>
+  <!-- 健康筛查不通过：给出筛查结论与处理提示。只影响运动处方，档案理解报告照常生成 -->
+  <div class="gen-alert" :class="screening.kind" v-if="screening">
+    <strong>健康筛查结论：{{ screening.conclusion }}</strong>
+    <p>{{ screening.message }}</p>
+    <ul class="scr-items">
+      <li v-for="it in screening.items" :key="it.key">
+        <span class="scr-q">{{ it.question }}<em>{{ it.answer }}</em></span>
+        <span class="scr-do">{{ it.handling }}</span>
+      </li>
+    </ul>
+    <ul><li v-for="a in screening.advice" :key="a">{{ a }}</li></ul>
+    <p>{{ screening.next_step }}</p>
+    <p class="scr-foot">{{ screening.disclaimer }}</p>
   </div>
 
   <!-- 自行录入档案 -->
@@ -75,7 +81,6 @@
         <label>身高（cm）*<input v-model.trim="form.height" placeholder="168.5" /></label>
         <label>体重（kg）*<input v-model.trim="form.weight" placeholder="55.0" /></label>
         <label>肺活量（ml）<input v-model.trim="form.fhl" placeholder="2600" /></label>
-        <label>安静心率（次/分）<input v-model.trim="form.resting_hr" placeholder="72" /></label>
       </div>
     </div>
 
@@ -96,7 +101,7 @@
 
     <div class="fp-sec">
       <h4>运动前健康筛查</h4>
-      <p class="fp-note">请与监护人共同完成。「不清楚」与「没有」不是一回事，不了解的请选「不清楚」。</p>
+      <p class="fp-note">请与监护人共同完成。「不清楚」与「没有」不是一回事，不了解的请选「不清楚」。六项均为「没有」才会生成运动处方。</p>
       <div class="fp-grid">
         <label class="w2" v-for="(q, i) in intake.questions" :key="q.key">{{ i + 1 }}. {{ q.text }}
           <select v-model="form.screening[q.key]" :class="{ flagged: form.screening[q.key] !== '没有' }">
@@ -336,7 +341,7 @@
 
 <script src="/static/sse.js?v=20261118"></script>
 <script src="/static/ai-panel.js?v=20261118"></script>
-<script src="/static/intake-form.js?v=20261201a"></script>
-<script src="/static/profile.js?v=20261201a"></script>
+<script src="/static/intake-form.js?v=20261201b"></script>
+<script src="/static/profile.js?v=20261201b"></script>
 </body>
 </html>

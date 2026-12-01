@@ -23,7 +23,8 @@ from app.services import profile_grading  # noqa: E402
 from app.services.kb import context as kb_context  # noqa: E402
 from app.services.prescription_service import parse_age  # noqa: E402
 
-STUDENT_ID = "BJ2025090314"
+# 孙浩然：健康筛查通过，线上会走完整的画像与处方链路
+STUDENT_ID = "BJ2025040243"
 
 # 要对比的 (模型, 是否开思考)。关思考是最大的延迟杠杆，优先保证这两格有数。
 MATRIX = [

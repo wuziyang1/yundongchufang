@@ -1,4 +1,4 @@
-"""数据资产加载：学生档案、急症词表，以及生成结果的留档。
+"""数据资产加载：学生档案、健康筛查规则，以及生成结果的留档。
 
 启动时一次性读入内存，v1 不引入数据库。
 
@@ -40,8 +40,8 @@ def all_students() -> list[dict[str, Any]]:
 
 
 @lru_cache(maxsize=1)
-def emergency_rules() -> dict[str, Any]:
-    return _load("emergency_keywords.json")
+def screening_rules() -> dict[str, Any]:
+    return _load("screening_rules.json")
 
 
 def save_student(record: dict[str, Any]) -> dict[str, Any]:
@@ -138,34 +138,18 @@ def _load_archived(directory: Path, safe_id: str) -> dict[str, Any] | None:
 
 
 def saved_result_ids() -> list[str]:
-    """有留档结果可载入的学号：画像 ∪ 处方 ∪ 熔断记录。不做缓存，生成结束即可见。"""
-    ids = _archived_ids(PROFILE_DIR) | _archived_ids(PRESCRIPTION_DIR)
-    ids |= set(_load_emergency_records())
-    return sorted(ids)
+    """有留档结果可载入的学号：画像 ∪ 处方。不做缓存，生成结束即可见。"""
+    return sorted(_archived_ids(PROFILE_DIR) | _archived_ids(PRESCRIPTION_DIR))
 
 
 def load_saved_result(student_id: str) -> dict[str, Any] | None:
-    """拼装一份可载入结果，供前端选中学生时自动加载。
+    """从 profiles/<学号>.json 与 prescriptions/<学号>.json 拼装一份留档结果，都没有时返回 None。
 
-    - 有熔断记录：只返回急症提示，不返回旧画像与处方（熔断后旧结果不可信，
-      但文件保留在磁盘上不删除，待重新生成成功后覆盖并解除熔断）
-    - 无熔断记录：从 profiles/<学号>.json 与 prescriptions/<学号>.json 拼装，
-      两份留档由服务层在生成成功时各自落盘（线上生成与脚本预生成共用同一路径）
+    两份留档由服务层在生成成功时各自落盘（线上生成与脚本预生成共用同一路径）。
     """
     safe_id = _safe_student_id(student_id)
     if safe_id is None:
         return None
-
-    emergency = _load_emergency_records().get(safe_id)
-    if emergency is not None:
-        return {
-            "student_id": safe_id,
-            "name": emergency.get("name", ""),
-            "generated_at": emergency.get("generated_at", ""),
-            "profile": None,
-            "prescription": None,
-            "emergency": emergency,
-        }
 
     profile = _load_archived(PROFILE_DIR, safe_id)
     prescription = _load_archived(PRESCRIPTION_DIR, safe_id)
@@ -182,59 +166,4 @@ def load_saved_result(student_id: str) -> dict[str, Any] | None:
         "generated_at": max(timestamps) if timestamps else "",
         "profile": profile,
         "prescription": prescription,
-        "emergency": None,
     }
-
-
-EMERGENCY_RECORDS_FILE = DATA_DIR / "emergency_records.json"
-
-
-def _load_emergency_records() -> dict[str, dict[str, Any]]:
-    """学号 → 最近一次急症熔断记录。文件由 record_emergency 维护。"""
-    if not EMERGENCY_RECORDS_FILE.is_file():
-        return {}
-    try:
-        with EMERGENCY_RECORDS_FILE.open(encoding="utf-8") as handle:
-            records = json.load(handle)
-        return records if isinstance(records, dict) else {}
-    except (OSError, json.JSONDecodeError):
-        return {}
-
-
-def _write_emergency_records(records: dict[str, dict[str, Any]]) -> None:
-    with EMERGENCY_RECORDS_FILE.open("w", encoding="utf-8") as handle:
-        json.dump(records, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
-
-
-def record_emergency(student_id: str, name: str, emergency: dict[str, Any]) -> None:
-    """急症熔断留档：记录最近一次熔断，供前端选中该学生时展示就医提示。
-
-    不动 profiles/ 与 prescriptions/ 里已有的画像与处方文件；同一学号
-    重复熔断只保留最新一份。落盘是旁路留档，磁盘问题不中断生成流程。
-    """
-    safe_id = _safe_student_id(str(student_id or ""))
-    if safe_id is None:
-        return
-    record = dict(emergency)
-    record.update({"student_id": safe_id, "name": name, "generated_at": _now_iso()})
-    records = _load_emergency_records()
-    records[safe_id] = record
-    try:
-        _write_emergency_records(records)
-    except OSError:
-        pass
-
-
-def clear_emergency(student_id: str) -> None:
-    """生成成功即解除熔断：删除该学号的熔断记录，恢复正常的留档展示。"""
-    safe_id = _safe_student_id(str(student_id or ""))
-    if safe_id is None:
-        return
-    records = _load_emergency_records()
-    if records.pop(safe_id, None) is None:
-        return
-    try:
-        _write_emergency_records(records)
-    except OSError:
-        pass

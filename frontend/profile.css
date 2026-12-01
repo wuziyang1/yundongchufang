@@ -137,13 +137,6 @@
   background: #f4f7fb; color: var(--ink-3); font-size: var(--fs-xs);
 }
 
-/* ---------- 急症关键词徽标 ---------- */
-.gen-alert .kw {
-  display: inline-block; margin: 0 4px; padding: 0 8px;
-  border-radius: 4px; background: var(--red-soft); color: var(--red);
-  font-size: var(--fs-sm);
-}
-
 /* ---------- 窄屏并栏 ---------- */
 @media screen and (max-width: 820px) {
   .dim-grid, .focus-grid { grid-template-columns: 1fr; }

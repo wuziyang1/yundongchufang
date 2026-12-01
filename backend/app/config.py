@@ -1,4 +1,4 @@
-"""运行配置。所有可调项集中在此，便于交付期替换为本地推理服务。"""
+"""运行配置。所有可调项集中在此。"""
 
 import os
 from pathlib import Path
@@ -15,35 +15,21 @@ load_dotenv(BASE_DIR.parent / ".env")
 class Settings:
     """进程级配置，启动时读取一次。"""
 
-    llm_provider: str = os.getenv("LLM_PROVIDER", "zhipu").strip().lower()
+    llm_provider: str = os.getenv("LLM_PROVIDER", "anthropic_compatible").strip().lower()
 
-    # 智谱 Anthropic 兼容端点
+    # 智谱 Anthropic 兼容端点（对话模型唯一端点）
     anthropic_base_url: str = os.getenv(
         "ANTHROPIC_COMPAT_BASE_URL", "https://open.bigmodel.cn/api/anthropic"
     ).strip()
     anthropic_api_key: str = os.getenv("ANTHROPIC_COMPAT_API_KEY", "").strip()
     anthropic_model: str = os.getenv("ANTHROPIC_COMPAT_MODEL", "glm-5.3").strip()
 
-    zhipu_api_key: str = os.getenv("ZHIPU_API_KEY", "").strip()
-    zhipu_base_url: str = os.getenv(
-        "ZHIPU_BASE_URL", "https://open.bigmodel.cn/api/paas/v4/"
+    # 嵌入服务，默认智谱 embedding-3；EMBEDDING_API_URL 是完整接口地址，代码直接调用。
+    # 密钥独立于对话模型。查询向量必须与知识库入库时的模型、维度一致（默认 embedding-3、1024 维）。
+    embedding_api_url: str = os.getenv(
+        "EMBEDDING_API_URL", "https://open.bigmodel.cn/api/paas/v4/embeddings"
     ).strip()
-    zhipu_model: str = os.getenv("ZHIPU_MODEL", "glm-5.3").strip()
-
-    compat_base_url: str = os.getenv(
-        "OPENAI_COMPATIBLE_BASE_URL", "http://127.0.0.1:8000/v1"
-    ).strip()
-    compat_api_key: str = os.getenv("OPENAI_COMPATIBLE_API_KEY", "EMPTY").strip()
-    compat_model: str = os.getenv("OPENAI_COMPATIBLE_MODEL", "glm-4-9b-chat").strip()
-
-    # 嵌入服务，默认复用智谱 OpenAI 兼容端点与密钥；可独立指向其他服务。
-    # 查询向量必须与知识库入库时的模型、维度一致（默认 embedding-3、1024 维）。
-    embedding_base_url: str = os.getenv(
-        "EMBEDDING_BASE_URL", "https://open.bigmodel.cn/api/paas/v4/"
-    ).strip()
-    embedding_api_key: str = (
-        os.getenv("EMBEDDING_API_KEY", "").strip() or os.getenv("ZHIPU_API_KEY", "").strip()
-    )
+    embedding_api_key: str = os.getenv("EMBEDDING_API_KEY", "").strip()
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "embedding-3").strip()
     embedding_dimensions: int = int(os.getenv("EMBEDDING_DIMENSIONS", "1024"))
 
@@ -61,13 +47,15 @@ class Settings:
     # 相关性把关：检索回来的切片是否真的回答了问题。向量相似度区分不开（相关 0.70-0.85、
     # 不相关 0.63-0.69 挨得很近），所以先用向量 + 关键词两路召回候选，再交给重排模型逐条打分，
     # 低于阈值的不注入 prompt，该问题记为「知识库未覆盖」。
-    # 默认用智谱 rerank（与嵌入共用密钥），取原始分。阈值 17；针对个人的主题（短板、健康状况）从严，
+    # 默认用智谱 rerank，密钥独立配置，取原始分。阈值 17；针对个人的主题（短板、健康状况）从严，
     # 再加 1。实测 20 份档案：有针对性资料的主题最高分都在 18.2 以上，没有的最高 17.7（短板）、
     # 16.4（健康状况）。换用其他重排服务或嵌入模型后分值尺度不同，须用
     # scripts/check_kb.py --all 重新标定 KB_RERANK_MIN_SCORE。
     kb_rerank_enabled: bool = os.getenv("KB_RERANK_ENABLED", "true").strip().lower() == "true"
-    rerank_base_url: str = os.getenv("RERANK_BASE_URL", "").strip() or embedding_base_url
-    rerank_api_key: str = os.getenv("RERANK_API_KEY", "").strip() or embedding_api_key
+    rerank_api_url: str = os.getenv(
+        "RERANK_API_URL", "https://open.bigmodel.cn/api/paas/v4/rerank"
+    ).strip()
+    rerank_api_key: str = os.getenv("RERANK_API_KEY", "").strip()
     rerank_model: str = os.getenv("RERANK_MODEL", "rerank").strip()
     kb_rerank_min_score: float = float(os.getenv("KB_RERANK_MIN_SCORE", "17"))
     # 重排关闭或不可用时退回向量相似度把关（COSINE），把关能力弱一些
@@ -91,7 +79,7 @@ class Settings:
     thinking_enabled: bool = os.getenv("LLM_THINKING", "false").strip().lower() == "true"
 
     # prompt 版本号，随每份画像与处方一并返回；知识库版本用入库文档的内容指纹表示，随处方留档
-    prompt_version: str = "v3.1.0"
+    prompt_version: str = "v4.1.0"
 
     @property
     def milvus_uri(self) -> str:
@@ -99,12 +87,8 @@ class Settings:
 
     @property
     def active_model(self) -> str:
-        if self.llm_provider == "zhipu":
-            return self.zhipu_model
         if self.llm_provider == "anthropic_compatible":
             return self.anthropic_model
-        if self.llm_provider == "openai_compatible":
-            return self.compat_model
         return "mock"
 
 

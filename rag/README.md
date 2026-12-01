@@ -62,7 +62,7 @@ cd rag && uv sync
 bash rag/scripts/run_index.sh
 ```
 
-- 嵌入密钥默认复用 `backend/.env` 里的 `ZHIPU_API_KEY`，无需额外配置；要单独配置时 `cp rag/.env.example rag/.env` 后修改。
+- 嵌入密钥默认取 `backend/.env` 里的 `EMBEDDING_API_KEY`，无需额外配置；要单独配置时 `cp rag/.env.example rag/.env` 后修改。
 - **从旧结构升级**（集合里没有 `stages`、`meta`、`content_sparse` 等字段）必须重建一次：`bash rag/scripts/run_index.sh --mode rebuild`。
   后端检测到旧结构会直接报「知识库不可用」并给出这条命令。
 - `uv sync` 从 PyPI 下载较慢时，可以按锁定的版本改从清华镜像安装：

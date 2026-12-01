@@ -1,7 +1,6 @@
 """LLM 接入层。
 
 对外只暴露 complete_json 与 stream_json 两个方法，业务代码不感知具体供应商。
-交付期把本地推理服务配成 openai_compatible 即可，无需改动业务代码。
 """
 
 from __future__ import annotations
@@ -27,6 +26,31 @@ class LLMTruncatedError(LLMError):
     而不是原样重复请求。上游未必把提前终止报成 max_tokens，因此除了看终止原因，
     也按括号是否闭合来判定。
     """
+
+
+class LLMServiceError(LLMError):
+    """模型服务本身报错：限流、额度用尽、鉴权失败、连不上、超时。换个说法重试没有意义。"""
+
+
+def _service_error(exc: Exception) -> LLMServiceError:
+    """把 SDK 抛出的接口错误整理成一句能直接给使用者看的话。"""
+    status = getattr(exc, "status_code", None)
+    body = getattr(exc, "body", None)
+    detail = ""
+    if isinstance(body, dict):
+        error = body.get("error")
+        detail = str((error.get("message") if isinstance(error, dict) else error) or body.get("message") or "")
+    detail = detail or str(exc)
+
+    if status == 429:
+        head = "模型服务限流或额度已用尽"
+    elif status in (401, 403):
+        head = "模型服务鉴权失败，请检查密钥"
+    elif status is not None:
+        head = f"模型服务返回错误（{status}）"
+    else:
+        head = "连接模型服务失败"
+    return LLMServiceError(f"{head}：{detail}")
 
 
 def _looks_truncated(text: str) -> bool:
@@ -105,73 +129,6 @@ class BaseProvider:
         yield ("text", "")  # pragma: no cover
 
 
-class OpenAICompatibleProvider(BaseProvider):
-    """智谱开放平台与任何 OpenAI 兼容服务（含本地部署）共用此实现。"""
-
-    def __init__(self, base_url: str, api_key: str, model: str, name: str) -> None:
-        from openai import AsyncOpenAI
-
-        self.name = name
-        self.model = model
-        self._client = AsyncOpenAI(
-            base_url=base_url,
-            api_key=api_key or "EMPTY",
-            timeout=settings.timeout,
-        )
-
-    def _messages(self, system: str, user: str) -> list[dict[str, str]]:
-        return [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ]
-
-    async def complete(self, system: str, user: str) -> str:
-        response = await self._client.chat.completions.create(
-            model=self.model,
-            messages=self._messages(system, user),
-            temperature=settings.temperature,
-            max_tokens=settings.max_tokens,
-        )
-        choice = response.choices[0]
-        if choice.finish_reason == "length":
-            raise LLMTruncatedError(
-                f"输出被 max_tokens({settings.max_tokens}) 截断。"
-                "请提高 LLM_MAX_TOKENS 或要求模型精简表述。"
-            )
-        return choice.message.content or ""
-
-    async def stream(self, system: str, user: str) -> AsyncIterator[tuple[str, str]]:
-        stream = await self._client.chat.completions.create(
-            model=self.model,
-            messages=self._messages(system, user),
-            temperature=settings.temperature,
-            max_tokens=settings.max_tokens,
-            stream=True,
-        )
-        finish_reason = None
-        async for chunk in stream:
-            if not chunk.choices:
-                continue
-            choice = chunk.choices[0]
-            if choice.finish_reason:
-                finish_reason = choice.finish_reason
-            delta = choice.delta
-            if delta is None:
-                continue
-            # 智谱 OpenAI 兼容端点把思考放在 reasoning_content 里
-            reasoning = getattr(delta, "reasoning_content", None)
-            if reasoning:
-                yield ("thinking", reasoning)
-            if delta.content:
-                yield ("text", delta.content)
-
-        if finish_reason == "length":
-            raise LLMTruncatedError(
-                f"输出被 max_tokens({settings.max_tokens}) 截断。"
-                "请提高 LLM_MAX_TOKENS 或要求模型精简表述。"
-            )
-
-
 class AnthropicCompatibleProvider(BaseProvider):
     """智谱 Anthropic 兼容端点。
 
@@ -182,9 +139,10 @@ class AnthropicCompatibleProvider(BaseProvider):
     name = "anthropic_compatible"
 
     def __init__(self, base_url: str, api_key: str, model: str) -> None:
-        from anthropic import AsyncAnthropic
+        from anthropic import APIError, AsyncAnthropic
 
         self.model = model
+        self._api_error = APIError
         self._client = AsyncAnthropic(
             base_url=base_url,
             api_key=api_key,
@@ -206,7 +164,10 @@ class AnthropicCompatibleProvider(BaseProvider):
         return kwargs
 
     async def complete(self, system: str, user: str) -> str:
-        message = await self._client.messages.create(**self._kwargs(system, user))
+        try:
+            message = await self._client.messages.create(**self._kwargs(system, user))
+        except self._api_error as exc:
+            raise _service_error(exc) from exc
         if message.stop_reason == "max_tokens":
             raise LLMTruncatedError(
                 f"输出被 max_tokens({settings.max_tokens}) 截断，"
@@ -217,18 +178,21 @@ class AnthropicCompatibleProvider(BaseProvider):
         )
 
     async def stream(self, system: str, user: str) -> AsyncIterator[tuple[str, str]]:
-        async with self._client.messages.stream(**self._kwargs(system, user)) as stream:
-            async for event in stream:
-                if event.type != "content_block_delta":
-                    continue
-                delta = event.delta
-                kind = getattr(delta, "type", "")
-                if kind == "thinking_delta":
-                    yield ("thinking", delta.thinking)
-                elif kind == "text_delta":
-                    # 正文增量才进 JSON 缓冲区
-                    yield ("text", delta.text)
-            final = await stream.get_final_message()
+        try:
+            async with self._client.messages.stream(**self._kwargs(system, user)) as stream:
+                async for event in stream:
+                    if event.type != "content_block_delta":
+                        continue
+                    delta = event.delta
+                    kind = getattr(delta, "type", "")
+                    if kind == "thinking_delta":
+                        yield ("thinking", delta.thinking)
+                    elif kind == "text_delta":
+                        # 正文增量才进 JSON 缓冲区
+                        yield ("text", delta.text)
+                final = await stream.get_final_message()
+        except self._api_error as exc:
+            raise _service_error(exc) from exc
 
         if final.stop_reason == "max_tokens":
             raise LLMTruncatedError(
@@ -279,23 +243,8 @@ def get_provider() -> BaseProvider:
             api_key=settings.anthropic_api_key,
             model=settings.anthropic_model,
         )
-    elif provider == "openai_compatible":
-        _provider = OpenAICompatibleProvider(
-            base_url=settings.compat_base_url,
-            api_key=settings.compat_api_key,
-            model=settings.compat_model,
-            name="openai_compatible",
-        )
     else:
-        if not settings.zhipu_api_key:
-            raise LLMError(
-                "未配置 ZHIPU_API_KEY。请复制 backend/.env.example 为 backend/.env 并填入密钥，"
-                "或设置 LLM_PROVIDER=mock 以离线联调前端。"
-            )
-        _provider = OpenAICompatibleProvider(
-            base_url=settings.zhipu_base_url,
-            api_key=settings.zhipu_api_key,
-            model=settings.zhipu_model,
-            name="zhipu",
+        raise LLMError(
+            f"未知的 LLM_PROVIDER：{provider}。可选 anthropic_compatible / mock。"
         )
     return _provider

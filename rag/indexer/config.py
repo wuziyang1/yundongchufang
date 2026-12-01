@@ -1,7 +1,6 @@
 """离线入库的运行配置。
 
-读取顺序：rag/.env 优先；其中没有的项再从 backend/.env 补（主要是复用 ZHIPU_API_KEY），
-这样嵌入密钥只需在一处维护。
+读取顺序：rag/.env 优先；其中没有的项再从 backend/.env 补，这样嵌入配置只需在一处维护。
 """
 
 from __future__ import annotations
@@ -39,8 +38,9 @@ class Settings:
     milvus_index_name: str = _env("MILVUS_INDEX_NAME", "content_vector_hnsw")
 
     # 必须与在线检索时给查询文本做嵌入的模型、维度一致，否则向量不可比
-    embedding_api_key: str = _env("EMBEDDING_API_KEY") or _env("ZHIPU_API_KEY")
-    embedding_base_url: str = _env("EMBEDDING_BASE_URL", "https://open.bigmodel.cn/api/paas/v4/")
+    embedding_api_key: str = _env("EMBEDDING_API_KEY")
+    # 完整接口地址；OpenAI SDK 只收网关根地址，embedding.py 里剥掉 /embeddings 后传给 SDK
+    embedding_api_url: str = _env("EMBEDDING_API_URL", "https://open.bigmodel.cn/api/paas/v4/embeddings")
     embedding_model: str = _env("EMBEDDING_MODEL", "embedding-3")
     embedding_dimensions: int = int(_env("EMBEDDING_DIMENSIONS", "1024"))
     # 智谱 embedding-3 默认输出 2048 维，需显式传 dimensions；维度固定的模型（如 bge-m3）传了会报错，改为 false

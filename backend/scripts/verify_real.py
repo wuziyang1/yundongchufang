@@ -19,7 +19,7 @@ from app.services.profile_service import analyze_profile  # noqa: E402
 
 
 async def case_prescription(student_id: str) -> None:
-    """处方直接从原始档案生成，不经过画像。"""
+    """处方直接从原始档案生成，不经过画像。健康筛查不通过时只打印筛查结论。"""
     rec = HealthRecord.model_validate(find_student(student_id))
     tag = f"[{rec.name} 完整处方]"
 
@@ -27,7 +27,12 @@ async def case_prescription(student_id: str) -> None:
     retries: list[str] = []
     result = None
     async for kind, payload in stream_prescription(rec):
-        if kind == "retry":
+        if kind == "screening":
+            print(f"{tag} 健康筛查结论「{payload.conclusion}」，不生成处方", flush=True)
+            for item in payload.items:
+                print(f"{tag}   {item.question} — {item.answer}：{item.handling}", flush=True)
+            return
+        elif kind == "retry":
             retries.append(payload)
             print(f"{tag} 触发重生成: {payload}", flush=True)
         elif kind == "result":
@@ -44,14 +49,16 @@ async def case_prescription(student_id: str) -> None:
     for key in ("frequency", "intensity", "time", "type", "volume", "progression"):
         item = getattr(result.fitt_vp, key)
         print(f"{tag}   {key:12} {item.value}")
-    print(f"{tag} 周计划:")
-    for day in result.weekly_plan:
-        names = [
-            f"{i.name}({i.exercise_id})"
-            for b in day.blocks for i in b.items
-        ]
-        mark = "训练" if day.is_training_day else "休息"
-        print(f"{tag}   {day.day} [{mark}] {day.theme} {day.total_minutes or 0}分  {' / '.join(names)}")
+    print(f"{tag} 4 周计划:")
+    for week in result.weekly_plan:
+        print(f"{tag}   第{week.week}周 [{week.phase}] 训练日 {week.sessions_per_week} 天，最长 {week.session_minutes} 分钟，"
+              f"{week.intensity_level}")
+        print(f"{tag}     调整：{week.change}　条件：{week.condition}")
+        for day in week.days:
+            if not day.is_training_day:
+                continue
+            names = [f"{i.name}[{i.dosage}]({i.exercise_id})" for b in day.blocks for i in b.items]
+            print(f"{tag}     {day.day} {day.theme} {day.total_minutes or 0}分  {' / '.join(names)}")
     print(f"{tag} 风险提示:")
     for note in result.risk_notes:
         print(f"{tag}   [{note.level}] {note.item} -> {note.action}")
@@ -75,8 +82,8 @@ async def case_profile(student_id: str, label: str) -> None:
 
 
 CASES = {
-    "rx": lambda: case_prescription("BJ2025090314"),        # 李沐阳：哮喘+踝伤+肥胖，完整处方
-    "bp": lambda: case_profile("BJ2025140258", "高血压档案画像"),  # 马天宇：血压145/92
+    "rx": lambda: case_prescription("BJ2025040243"),        # 孙浩然：健康筛查通过、肥胖，完整处方
+    "screening": lambda: case_prescription("BJ2025090314"),  # 李沐阳：筛查第 4 题答「有」，不生成处方
     "conflict": lambda: case_profile("BJ2025170139", "矛盾档案画像"),  # 朱浩宇：身高142 vs 156
 }
 

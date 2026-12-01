@@ -1,5 +1,6 @@
 """运动处方输出契约（一人一策能力的产物）。
 
+处方是一份 4 周计划：weekly_plan 每周一条，每周下面是周一到周日每天的安排，逐周循序渐进。
 处方里每个带专业判断的条目都有 evidence_ids，指向本份处方 assessment（S 条目，国标查表结果）
 或 evidence（E 条目，知识库摘录）里的编号；编号由代码核对，随处方一起留档，可逐条回溯出处。
 """
@@ -33,7 +34,7 @@ class FittVp(BaseModel):
 
 
 class PlanItem(BaseModel):
-    """周计划里的一个条目：目录动作（exercise_id 来自知识库动作条目）或常规活动（exercise_id 为空）。"""
+    """某一天安排里的一个条目：目录动作（exercise_id 来自知识库动作条目）或常规活动（exercise_id 为空）。"""
 
     model_config = ConfigDict(extra="allow")
 
@@ -55,15 +56,35 @@ class PlanBlock(BaseModel):
 
 
 class DayPlan(BaseModel):
+    """一周里的一天：训练日按 热身 → 主体 → 放松 分块，休息日没有内容。"""
+
     model_config = ConfigDict(extra="allow")
 
-    day: str = ""
+    day: str = ""  # 周一 … 周日
     theme: str = ""
     total_minutes: int | None = None
     is_training_day: bool = True
+    blocks: list[PlanBlock] = Field(default_factory=list)
+
+
+class WeekPlan(BaseModel):
+    """四周计划里的一周：周一到周日的安排，以及相对上一周的调整。"""
+
+    model_config = ConfigDict(extra="allow")
+
+    week: int = 0
+    phase: str = ""  # 所处阶段，由代码按周次填写
+    focus: str = ""
+    # 以下两项由代码从 days 算出：这一周有几个训练日、训练日里最长的一次多少分钟
+    sessions_per_week: int | None = None
+    session_minutes: int | None = None
+    intensity_level: str = ""  # 低强度 / 中低强度 / 中等强度
+    intensity_note: str = ""  # 学生与家长能观察到的强度表现
+    change: str = ""  # 相对上一周调整了什么；第 1 周写起步安排
+    condition: str = ""  # 按本周安排执行的前提，不满足时继续按上一周练
     rationale: str = ""
     evidence_ids: list[str] = Field(default_factory=list)
-    blocks: list[PlanBlock] = Field(default_factory=list)
+    days: list[DayPlan] = Field(default_factory=list)
 
 
 class ExerciseAlternative(BaseModel):
@@ -180,7 +201,7 @@ class PrescriptionResult(BaseModel):
     versions: Versions = Field(default_factory=Versions)
     goals: list[str] = Field(default_factory=list)
     fitt_vp: FittVp = Field(default_factory=FittVp)
-    weekly_plan: list[DayPlan] = Field(default_factory=list)
+    weekly_plan: list[WeekPlan] = Field(default_factory=list)
     exercise_details: list[ExerciseDetail] = Field(default_factory=list)
     intensity_control: IntensityControl = Field(default_factory=IntensityControl)
     risk_notes: list[RiskNote] = Field(default_factory=list)

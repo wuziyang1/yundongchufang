@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.common import AssessmentItem, KnowledgeBaseInfo, Versions
 
-__all__ = ["ProfileResult", "EmergencyBlock", "Versions"]
+__all__ = ["ProfileResult", "Versions"]
 
 
 class BasicEvaluation(BaseModel):
@@ -97,21 +97,4 @@ class ProfileResult(BaseModel):
     assessment: list[AssessmentItem] = Field(default_factory=list)
     assessment_notes: list[str] = Field(default_factory=list)  # 数据问题：缺测、同一指标两处数值不同
     knowledge_base: KnowledgeBaseInfo = Field(default_factory=KnowledgeBaseInfo)
-    disclaimer: str = ""
-
-
-class EmergencyBlock(BaseModel):
-    """急症熔断返回体，由代码规则触发，不经过模型。"""
-
-    model_config = ConfigDict(extra="allow")
-
-    blocked: bool = True
-    level: str = "高"
-    title: str = ""
-    message: str = ""
-    matched_keywords: list[str] = Field(default_factory=list)
-    matched_text: list[str] = Field(default_factory=list)
-    immediate_advice: list[str] = Field(default_factory=list)
-    allowed_activity: list[str] = Field(default_factory=list)
-    next_step: str = ""
     disclaimer: str = ""

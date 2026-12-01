@@ -7,7 +7,7 @@
 
 画像与处方由服务层在生成成功时落盘到 app/data/profiles/<学号>.json 与
 app/data/prescriptions/<学号>.json（同一学号覆盖），由 /api/v1/pregenerated 读取，
-与线上实时生成共用同一套留档。
+与线上实时生成共用同一套留档。运动前健康筛查不通过的学生只生成画像，不生成处方。
 串行执行：并发会触发上游限流，单次调用会从 1 分钟拖到十几分钟。
 """
 
@@ -21,19 +21,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import settings  # noqa: E402
+from app.llm.provider import LLMError  # noqa: E402
 from app.schemas.record import HealthRecord  # noqa: E402
-from app.services.data_loader import all_students, find_student, record_emergency  # noqa: E402
+from app.services.data_loader import all_students, find_student  # noqa: E402
 from app.services.prescription_service import stream_prescription  # noqa: E402
 from app.services.profile_service import analyze_profile  # noqa: E402
-from app.services.safety import check_emergency  # noqa: E402
 
-# 默认预生成的 5 份，覆盖不同学段、性别、体能水平与约束类型
+# 默认预生成的 5 份：健康筛查均通过，覆盖不同学段、性别与体能水平
 DEFAULT_IDS = [
-    "BJ2025090314",  # 李沐阳 初二男 肥胖 + 哮喘 + 右踝陈旧伤
-    "BJ2025070221",  # 陈若溪 高一女 偏瘦 柔韧好但心肺差
-    "BJ2025050137",  # 王子轩 小学五年级男 正常 身高促进
-    "BJ2025120331",  # 黄俊豪 高一男 体能优秀 爆发力与 50 米专项
-    "BJ2025110267",  # 刘星月 初二女 膝髌股疼痛恢复期，需低冲击
+    "BJ2025070221",  # 陈若溪 高一女 柔韧好但心肺差
+    "BJ2025050137",  # 王子轩 小学五年级男
+    "BJ2025120331",  # 黄俊豪 高一男 体能优秀
+    "BJ2025040243",  # 孙浩然 初一男 肥胖
+    "BJ2025030156",  # 周雨桐 小学三年级女
 ]
 
 
@@ -46,23 +46,24 @@ async def generate_one(student_id: str) -> bool:
     record = HealthRecord.model_validate(student)
     name = record.name
 
-    emergency = check_emergency(student)
-    if emergency is not None:
-        record_emergency(student_id, name, emergency.model_dump())
-        print(f"  {name}：命中急症熔断，已留档熔断记录（不调用模型）")
-        return True
-
     # 画像与处方两个模块各自独立生成，互不传递结果；
     # 各自成功后由服务层覆盖留档到 profiles/ 与 prescriptions/
     t0 = time.time()
-    await analyze_profile(record)
+    try:
+        await analyze_profile(record)
+    except LLMError as exc:
+        print(f"  {name}：画像生成失败 — {exc}")
+        return False
     t_profile = time.time() - t0
 
     t1 = time.time()
     result = None
     retries = 0
     async for kind, data in stream_prescription(record):
-        if kind == "retry":
+        if kind == "screening":
+            print(f"  {name}：画像完成（{t_profile:.0f}s）；健康筛查结论「{data.conclusion}」，不生成处方")
+            return True
+        elif kind == "retry":
             retries += 1
         elif kind == "result":
             result = data
@@ -75,10 +76,10 @@ async def generate_one(student_id: str) -> bool:
         print(f"  {name}：处方未产出结果")
         return False
 
-    days = sum(1 for d in result.weekly_plan if d.is_training_day)
+    load = "、".join(f"{w.sessions_per_week}天×{w.session_minutes}分钟" for w in result.weekly_plan)
     print(
         f"  {name}：完成（画像 {t_profile:.0f}s + 处方 {t_rx:.0f}s"
-        f"，重试 {retries} 次，训练日 {days} 天）"
+        f"，重试 {retries} 次，{len(result.weekly_plan)} 周：{load}）"
     )
     return True
 

@@ -48,7 +48,7 @@ def problem() -> str | None:
     if not settings.kb_rerank_enabled:
         return "已关闭（KB_RERANK_ENABLED=false）"
     if not settings.rerank_api_key:
-        return "未配置密钥（RERANK_API_KEY / EMBEDDING_API_KEY / ZHIPU_API_KEY）"
+        return "未配置密钥（RERANK_API_KEY）"
     if time.monotonic() < _disabled_until:
         return _last_error or "重排服务暂不可用"
     return None
@@ -68,7 +68,7 @@ def scores(question: str, documents: list[str]) -> list[float] | None:
         return None
     try:
         response = _http().post(
-            settings.rerank_base_url.rstrip("/") + "/rerank",
+            settings.rerank_api_url,
             headers={"Authorization": f"Bearer {settings.rerank_api_key}"},
             json={
                 "model": settings.rerank_model,

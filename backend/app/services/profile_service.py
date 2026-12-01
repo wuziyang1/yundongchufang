@@ -15,13 +15,13 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from app.llm.provider import LLMError, extract_json, get_provider
+from app.llm.provider import LLMError, LLMServiceError, extract_json, get_provider
 from app.prompts import profile as prompt
 from app.schemas.profile import ProfileResult
 from app.schemas.record import HealthRecord
 from app.services import profile_grading
 from app.services.common import current_versions, now_iso
-from app.services.data_loader import clear_emergency, save_profile_result
+from app.services.data_loader import save_profile_result
 from app.services.kb import standards
 from app.services.kb.store import KnowledgeBaseUnavailable
 from app.services.profile_grading import DIMENSION_NAMES, NO_DATA, Grading
@@ -226,6 +226,10 @@ async def stream_profile(record: HealthRecord) -> AsyncIterator[tuple[str, Any]]
                 buffer.append(chunk)
                 yield ("token", chunk)
             payload = extract_json("".join(buffer))
+        except LLMServiceError as exc:
+            # 模型服务本身报错（限流、额度用尽、鉴权失败、超时）：重试没有意义，直接告知原因
+            yield ("error", f"画像生成失败：{exc}")
+            return
         except LLMError as exc:
             last_error = str(exc)
             continue
@@ -245,8 +249,6 @@ async def stream_profile(record: HealthRecord) -> AsyncIterator[tuple[str, Any]]
             # mock 占位结果不落盘，避免污染 data/profiles 的真实画像留档
             if provider.name != "mock":
                 save_profile_result(result.model_dump())
-            # 生成成功即解除熔断：恢复正常留档展示
-            clear_emergency(record.student_id)
         except OSError:
             # 落盘只是旁路留档，磁盘问题不应中断画像返回
             pass

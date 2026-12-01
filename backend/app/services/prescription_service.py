@@ -1,16 +1,20 @@
-"""处方生成服务：原始健康档案 → 一人一策运动处方。
+"""处方生成服务：原始健康档案 → 一人一策运动处方（4 周计划）。
 
 专业依据全部来自知识库（Milvus）：体测成绩由代码按国标评分表查表，频率、强度、时间等决定
 依据按主题检索到的权威资料摘录，动作只能从知识库训练手册的练习条目里选。模型负责理解档案、
 取舍与排期，并在每个决定上写明依据的条目编号；代码负责核对：
 
-- 动作编号必须在候选集内，周计划完整，训练量不超上限；
+- 动作编号必须在候选集内，训练量不超上限；
+- 4 周计划循序渐进：4 周、每周周一到周日齐全，每个训练日各环节时长自洽，第 1 周从低强度和少组数起步、逐周小步提高；
 - 引用的编号必须真实存在，FITT-VP 六项每项至少引用一条摘录；
   以上任一条不满足，带问题清单重生成一次；
 - 目录里没有的常规活动（快步走、慢跑等），名称要能在摘录原文里找到，找不到的标记「待核实」；
 - 检索不到针对性资料的问题，原样记入 knowledge_gaps，随处方交给审核人。
 
 知识库不可用时不生成处方（mock 模式离线联调除外）：处方必须有依据，不退回只靠模型记忆。
+
+生成前先过运动前健康筛查（app/services/screening.py）：筛查不通过直接返回筛查结论，
+不检索知识库，也不调用模型。
 """
 
 from __future__ import annotations
@@ -21,27 +25,42 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from app.llm.provider import LLMError, LLMTruncatedError, extract_json, get_provider
+from app.llm.provider import LLMError, LLMServiceError, LLMTruncatedError, extract_json, get_provider
 from app.prompts import prescription as prompt
 from app.schemas.prescription import PrescriptionResult, RiskNote
 from app.schemas.record import HealthRecord
 from app.services.common import current_versions, now_iso
-from app.services.data_loader import clear_emergency, save_prescription_result
+from app.services.data_loader import save_prescription_result
 from app.services.kb import context as kb_context
 from app.services.kb.context import KnowledgeContext
 from app.services.kb.store import KnowledgeBaseUnavailable
+from app.services.screening import check_screening
 
 DISCLAIMER = (
     "本运动处方由 AI 生成，仅供参考，不作为医疗诊断依据。"
     "执行中出现不适请立即停止并咨询专业人员。"
 )
 
-WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+# 处方是一份 4 周计划：前两周适应与技术学习，后两周渐进发展，第 4 周结束时复测。
+# 每周下面是周一到周日每天的安排
+PLAN_WEEKS = 4
+WEEK_PHASES = {1: "适应与技术学习", 2: "适应与技术学习", 3: "渐进发展", 4: "渐进发展"}
+WEEKDAYS = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+# 强度档位由低到高。中小学生一律按初学者处理，最高到中等强度
+INTENSITY_LEVELS = ("低强度", "中低强度", "中等强度")
 
-# 训练量内置上限：学生不填写可用时间，超限触发一次重生成
-MAX_TRAINING_DAYS = 6
+# 训练量内置上限：超限触发一次重生成
+MAX_SESSIONS_PER_WEEK = 6
 MAX_SESSION_MINUTES = 90
 MAX_SESSION_MINUTES_UNDER_12 = 60
+
+# 循序渐进：相邻两周之间，每周训练天数、单次时长、强度三项里最多提高一项，且各自最多提高这么多
+MAX_SESSIONS_STEP = 1
+MAX_MINUTES_STEP = 10
+MAX_INTENSITY_STEP = 1
+# 第 1 周抗阻动作的组数上限；之后同一个动作每周最多加 1 组
+FIRST_WEEK_MAX_SETS = 2
+MAX_SETS_STEP = 1
 
 FITT_LABELS = {
     "frequency": "运动频率",
@@ -67,6 +86,8 @@ _SPACE_RE = re.compile(r"\s+")
 _ACTIVITY_SPLIT_RE = re.compile(r"[+＋、，,/／·]|[与和及或]|交替|结合")
 _ACTIVITY_SUFFIX_RE = re.compile(r"(?:练习|训练|运动|活动|放松|热身|整理|恢复)$")
 _PARENTHESES_RE = re.compile(r"[（(][^）)]*[）)]")
+# 剂量文字里的组数：「2 组 × 8 次」「10 次 × 2 组」「1—2 组」
+_SETS_RE = re.compile(r"(\d+)\s*(?:[-~～–—至到]\s*(\d+)\s*)?组")
 
 
 def parse_age(record: HealthRecord) -> int | None:
@@ -101,17 +122,56 @@ def _ids(value: Any) -> list[str]:
     return found
 
 
+def _weeks(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    return [week for week in payload.get("weekly_plan") or [] if isinstance(week, dict)]
+
+
+def _week_number(week: dict[str, Any]) -> int | None:
+    try:
+        return int(str(week.get("week", "")).strip())
+    except ValueError:
+        return None
+
+
+def _week_label(week: dict[str, Any]) -> str:
+    return f"第{_week_number(week) or '?'}周"
+
+
+def _week_days(week: dict[str, Any]) -> list[dict[str, Any]]:
+    return [day for day in week.get("days") or [] if isinstance(day, dict)]
+
+
+def _training_days(week: dict[str, Any]) -> list[dict[str, Any]]:
+    return [day for day in _week_days(week) if day.get("is_training_day")]
+
+
+def _session_minutes(week: dict[str, Any]) -> int | None:
+    """这一周训练日里最长的一次是多少分钟。"""
+    minutes = [day["total_minutes"] for day in _training_days(week) if isinstance(day.get("total_minutes"), int)]
+    return max(minutes) if minutes else None
+
+
+def _day_items(day: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        item
+        for block in day.get("blocks") or []
+        for item in (block.get("items") if isinstance(block, dict) else None) or []
+        if isinstance(item, dict)
+    ]
+
+
+def _week_items(week: dict[str, Any]) -> list[dict[str, Any]]:
+    return [item for day in _week_days(week) for item in _day_items(day)]
+
+
 def _plan_items(payload: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
-    """周计划里的全部条目：(星期, 条目)。"""
-    items: list[tuple[str, dict[str, Any]]] = []
-    for day in payload.get("weekly_plan") or []:
-        if not isinstance(day, dict):
-            continue
-        for block in day.get("blocks") or []:
-            for item in (block.get("items") if isinstance(block, dict) else None) or []:
-                if isinstance(item, dict):
-                    items.append((str(day.get("day", "")), item))
-    return items
+    """4 周计划里的全部条目：(第几周星期几, 条目)。"""
+    return [
+        (f"{_week_label(week)}{day.get('day', '')}", item)
+        for week in _weeks(payload)
+        for day in _week_days(week)
+        for item in _day_items(day)
+    ]
 
 
 def _citing_elements(payload: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
@@ -123,11 +183,10 @@ def _citing_elements(payload: dict[str, Any]) -> list[tuple[str, dict[str, Any]]
             elements.append((label, fitt[key]))
     if isinstance(payload.get("intensity_control"), dict):
         elements.append(("强度监测", payload["intensity_control"]))
-    for day in payload.get("weekly_plan") or []:
-        if isinstance(day, dict):
-            elements.append((f"{day.get('day', '')}安排", day))
-    for day_name, item in _plan_items(payload):
-        elements.append((f"{day_name}·{item.get('name', '')}", item))
+    for week in _weeks(payload):
+        elements.append((f"{_week_label(week)}安排", week))
+    for where, item in _plan_items(payload):
+        elements.append((f"{where}·{item.get('name', '')}", item))
     for note in payload.get("risk_notes") or []:
         if isinstance(note, dict):
             elements.append((f"风险提示：{note.get('item', '')}", note))
@@ -139,7 +198,7 @@ def _citing_elements(payload: dict[str, Any]) -> list[tuple[str, dict[str, Any]]
 
 def _used_exercise_ids(payload: dict[str, Any]) -> list[str]:
     ids: list[str] = []
-    for _day, item in _plan_items(payload):
+    for _week, item in _plan_items(payload):
         exercise_id = str(item.get("exercise_id") or "").strip()
         if exercise_id:
             ids.append(exercise_id)
@@ -149,6 +208,110 @@ def _used_exercise_ids(payload: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------------------
 # 校验：不通过则带问题清单重生成一次
 # ---------------------------------------------------------------------------
+
+
+def _sets(dosage: Any) -> int | None:
+    """剂量文字里的组数（写成范围时取上限）；没有写组数返回 None。"""
+    found = [int(number) for match in _SETS_RE.findall(str(dosage or "")) for number in match if number]
+    return max(found) if found else None
+
+
+def _sets_by_exercise(week: dict[str, Any]) -> dict[str, tuple[int, str]]:
+    """一周里各动作的组数：{动作编号或名称: (组数, 名称)}，只收写了组数的条目。"""
+    result: dict[str, tuple[int, str]] = {}
+    for item in _week_items(week):
+        name = str(item.get("name") or "").strip()
+        key = str(item.get("exercise_id") or "").strip() or name
+        sets = _sets(item.get("dosage"))
+        if key and sets is not None and sets > result.get(key, (0, ""))[0]:
+            result[key] = (sets, name or key)
+    return result
+
+
+def _plan_problems(weeks: list[dict[str, Any]], max_minutes: int) -> list[str]:
+    """4 周计划的结构与循序渐进：周次与星期齐全、每个训练日时长自洽、起步从轻、逐周小步提高。"""
+    numbers = [_week_number(week) for week in weeks]
+    if numbers != list(range(1, PLAN_WEEKS + 1)):
+        return [f"weekly_plan 必须恰好 {PLAN_WEEKS} 条，week 依次为 1 到 {PLAN_WEEKS}（当前是 {numbers}）"]
+
+    problems: list[str] = []
+    for week in weeks:
+        label = _week_label(week)
+        names = [str(day.get("day", "")) for day in _week_days(week)]
+        if names != list(WEEKDAYS):
+            problems.append(f"{label}的 days 必须是周一到周日各一条、按顺序排列（当前是 {names}）")
+            continue
+        training = _training_days(week)
+        if not 1 <= len(training) <= MAX_SESSIONS_PER_WEEK:
+            problems.append(
+                f"{label}有 {len(training)} 个训练日，应在 1 到 {MAX_SESSIONS_PER_WEEK} 天之间，每周至少留 1 天休息"
+            )
+        if week.get("intensity_level") not in INTENSITY_LEVELS:
+            problems.append(f"{label}的 intensity_level 只能是{'、'.join(INTENSITY_LEVELS)}之一")
+        for day in training:
+            where = f"{label}{day['day']}"
+            minutes = day.get("total_minutes")
+            if not isinstance(minutes, int) or not 1 <= minutes <= max_minutes:
+                problems.append(f"{where}的 total_minutes 应是不超过 {max_minutes} 的整数分钟（当前是 {minutes!r}）")
+            if not _day_items(day):
+                problems.append(f"{where}是训练日，但没有安排训练内容")
+            parts = [block.get("minutes") for block in day.get("blocks") or [] if isinstance(block, dict)]
+            if isinstance(minutes, int) and parts and all(isinstance(part, int) for part in parts) and sum(parts) != minutes:
+                problems.append(f"{where}各环节分钟数之和是 {sum(parts)}，与 total_minutes {minutes} 不一致")
+    if problems:
+        return problems
+
+    first = weeks[0]
+    if first["intensity_level"] != INTENSITY_LEVELS[0]:
+        problems.append(f"第1周是适应期，intensity_level 应是「{INTENSITY_LEVELS[0]}」")
+    heavy = list(
+        dict.fromkeys(
+            f"{item.get('name', '')}（{item.get('dosage', '')}）"
+            for item in _week_items(first)
+            if (_sets(item.get("dosage")) or 0) > FIRST_WEEK_MAX_SETS
+        )
+    )
+    if heavy:
+        problems.append(f"第1周是适应期，抗阻动作从 1—{FIRST_WEEK_MAX_SETS} 组起步，以下条目组数过多：{'、'.join(heavy)}")
+
+    for previous, current in zip(weeks, weeks[1:]):
+        label = _week_label(current)
+        last_week = _week_number(current) == PLAN_WEEKS
+        steps = {
+            "每周训练天数": (len(_training_days(current)) - len(_training_days(previous)), MAX_SESSIONS_STEP, "天"),
+            "单次时长": (_session_minutes(current) - _session_minutes(previous), MAX_MINUTES_STEP, "分钟"),
+            "强度": (
+                INTENSITY_LEVELS.index(current["intensity_level"]) - INTENSITY_LEVELS.index(previous["intensity_level"]),
+                MAX_INTENSITY_STEP,
+                "档",
+            ),
+        }
+        raised = [name for name, (delta, _limit, _unit) in steps.items() if delta > 0]
+        if last_week:
+            # 第 4 周结束时复测：可以维持或略减，不再加量
+            if raised:
+                problems.append(f"{label}结束时安排复测，不应再提高{'、'.join(raised)}，维持上一周或略减")
+        else:
+            lowered = [name for name, (delta, _limit, _unit) in steps.items() if delta < 0]
+            if lowered:
+                problems.append(f"{label}的{'、'.join(lowered)}低于上一周：计划应由轻到重，前三周每一周都不低于上一周")
+            if len(raised) > 1:
+                problems.append(f"{label}相对上一周同时提高了{'、'.join(raised)}，每周最多提高其中一项")
+            for name, (delta, limit, unit) in steps.items():
+                if delta > limit:
+                    problems.append(f"{label}的{name}比上一周提高了 {delta} {unit}，一周最多提高 {limit} {unit}")
+
+        before, after = _sets_by_exercise(previous), _sets_by_exercise(current)
+        limit = 0 if last_week else MAX_SETS_STEP
+        jumps = [
+            f"{name}（{before[key][0]} 组 → {sets} 组）"
+            for key, (sets, name) in after.items()
+            if key in before and sets - before[key][0] > limit
+        ]
+        if jumps:
+            rule = "不应再加组数" if last_week else f"同一个动作一周最多加 {MAX_SETS_STEP} 组"
+            problems.append(f"{label}以下动作的组数增加过多（{rule}）：{'、'.join(jumps)}")
+    return problems
 
 
 def validate_payload(
@@ -190,24 +353,8 @@ def validate_payload(
                     f"fitt_vp 的以下各项没有引用权威资料摘录（evidence_ids 至少写一个 E 条目）：{'、'.join(missing)}"
                 )
 
-    days = [str(day.get("day", "")) for day in payload.get("weekly_plan") or [] if isinstance(day, dict)]
-    missing_days = [day for day in WEEKDAYS if day not in days]
-    if missing_days:
-        problems.append(f"weekly_plan 缺少以下日期：{'、'.join(missing_days)}")
-
-    training_days = sum(
-        1 for day in payload.get("weekly_plan") or [] if isinstance(day, dict) and day.get("is_training_day")
-    )
-    if training_days > MAX_TRAINING_DAYS:
-        problems.append(f"训练日 {training_days} 天超过了青少年每周上限 {MAX_TRAINING_DAYS} 天")
-
     max_minutes = MAX_SESSION_MINUTES_UNDER_12 if age is not None and age < 12 else MAX_SESSION_MINUTES
-    for day in payload.get("weekly_plan") or []:
-        if not isinstance(day, dict):
-            continue
-        minutes = day.get("total_minutes")
-        if isinstance(minutes, int) and minutes > max_minutes and day.get("is_training_day"):
-            problems.append(f"{day.get('day', '')} 安排了 {minutes} 分钟，超过单次上限 {max_minutes} 分钟")
+    problems.extend(_plan_problems(_weeks(payload), max_minutes))
 
     return problems
 
@@ -234,7 +381,7 @@ def _activity_terms(name: str) -> list[str]:
 
 
 def _resolve_items(payload: dict[str, Any], context: KnowledgeContext) -> list[str]:
-    """逐条核对周计划条目，返回没有在摘录里找到依据的常规活动名称。
+    """逐条核对 4 周计划的条目，返回没有在摘录里找到依据的常规活动名称。
 
     - 没写编号但名称与目录动作完全一致：补上编号，按目录动作处理；
     - 常规活动：名称（拆掉连接词与修饰后缀）要能在某条摘录原文里找到，找到就把该摘录
@@ -244,7 +391,7 @@ def _resolve_items(payload: dict[str, Any], context: KnowledgeContext) -> list[s
     texts = {entry.id: _compact(entry.hit.content) for entry in context.evidence}
     unverified: list[str] = []
 
-    for _day, item in _plan_items(payload):
+    for _week, item in _plan_items(payload):
         item["evidence_ids"] = [token for token in _ids(item.get("evidence_ids")) if token in texts or token in context.fact_ids]
         exercise_id = str(item.get("exercise_id") or "").strip()
         name = str(item.get("name") or "").strip()
@@ -342,6 +489,12 @@ def _assemble(
 ) -> PrescriptionResult:
     unverified = _resolve_items(payload, context)
 
+    # 每周所处的阶段由周次决定；训练天数与单次时长从每日安排算出，都不由模型填写
+    for week in _weeks(payload):
+        week["phase"] = WEEK_PHASES.get(_week_number(week), "")
+        week["sessions_per_week"] = len(_training_days(week))
+        week["session_minutes"] = _session_minutes(week)
+
     candidates = context.candidate_index
     details: list[dict[str, Any]] = []
     unknown: list[str] = []
@@ -399,9 +552,16 @@ async def stream_prescription(
 ) -> AsyncIterator[tuple[str, Any]]:
     """流式生成处方。
 
-    产出 ("status", 说明) / ("thinking", 片段) / ("token", 片段) 供前端展示进度，
+    筛查不通过时只产出 ("screening", ScreeningBlock) 就结束。否则产出
+    ("status", 说明) / ("thinking", 片段) / ("token", 片段) 供前端展示进度，
     ("retry", 原因) 表示触发了一次重生成，最后产出 ("result", PrescriptionResult) 或 ("error", 说明)。
     """
+    block = check_screening(record.model_dump())
+    if block is not None:
+        yield ("screening", block)
+        return
+
+    yield ("status", "正在生成运动处方")
     provider = get_provider()
     record_view = record.to_prompt_dict()
     age = parse_age(record)
@@ -450,6 +610,10 @@ async def stream_prescription(
                 continue
             yield ("error", f"处方生成失败：{exc}")
             return
+        except LLMServiceError as exc:
+            # 模型服务本身报错（限流、额度用尽、鉴权失败、超时）：重试没有意义，直接告知原因
+            yield ("error", f"处方生成失败：{exc}")
+            return
 
         raw = "".join(buffer)
         try:
@@ -494,8 +658,6 @@ async def stream_prescription(
             # mock 占位结果不落盘，避免覆盖 data/prescriptions 里真实模型生成的处方
             if provider.name != "mock":
                 save_prescription_result(result.model_dump())
-            # 生成成功即解除熔断：恢复正常留档展示
-            clear_emergency(record.student_id)
         except OSError:
             # 落盘只是旁路留档，磁盘问题不应中断处方返回
             pass

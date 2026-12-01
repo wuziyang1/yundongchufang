@@ -1,27 +1,27 @@
 /* 自行录入表单的三个区块公共 mixin：运动前健康筛查、目标和已有运动、训练环境与时间。
    处方报告页与档案理解页共用；页面的表单默认值用 INTAKE_DEFAULTS 展开出这三块的字段 */
 
-/* 预填值与 students.json 里李沐阳（BJ2025090314）的档案一致 */
+/* 预填值与 students.json 里孙浩然（BJ2025040243）的档案一致：筛查六项均为「没有」，直接提交能生成处方 */
 window.INTAKE_DEFAULTS = {
   screening: {
     acute_warning: '没有',
     exercise_cardiac_symptoms: '没有',
     family_cardiac_history: '没有',
-    medical_restrictions: '有',
+    medical_restrictions: '没有',
     injury_pain_concussion: '没有',
     current_illness: '没有',
   },
-  goals: ['上肢力量', '心肺耐力'],
+  goals: ['心肺耐力', '运动习惯'],
   pe_classes: '3',
-  extracurricular: '篮球1次×40分钟',
+  extracurricular: '暂无',
   strength_experience: '从未规律参加',
-  likes: '篮球',
-  scenes: ['家庭室内', '学校'],
+  likes: '游泳',
+  scenes: ['家庭室内', '户外'],
   space: '中等',
-  equipment: ['瑜伽垫', '球'],
+  equipment: ['瑜伽垫'],
   supervision: '家长陪同',
-  weeks: '4',
-  available_time: '周二学校30分钟；周六家庭30分钟',
+  weeks: '8',
+  available_time: '周二、周四、周六各30分钟',
 };
 
 window.IntakeFormMixin = {
@@ -61,14 +61,6 @@ window.IntakeFormMixin = {
   },
 
   methods: {
-    /* 提交前检查：有问题返回提示文字，没有返回空串 */
-    intakeError() {
-      if (this.form.screening.acute_warning === '有') {
-        return '健康筛查提示有紧急不适：请立即停止运动并按急救流程处理，不能继续生成';
-      }
-      return '';
-    },
-
     /* 三个区块 → 档案里的三组字段 */
     intakeBlocks() {
       const f = this.form;

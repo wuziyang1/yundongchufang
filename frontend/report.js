@@ -86,6 +86,13 @@ const LEGEND_LABELS = [
   { cls: 'warm', label: '常规活动' },
 ];
 
+/* 每周强度档位的徽标配色：由低到高 */
+const INTENSITY_STYLE = { 低强度: 'lv-low', 中低强度: 'lv-mid', 中等强度: 'lv-high' };
+
+/* 周次的叫法：第一周、第二周… */
+const WEEK_NUMERALS = ['一', '二', '三', '四', '五', '六', '七', '八'];
+const weekTitle = (week) => `第${WEEK_NUMERALS[week - 1] || week}周`;
+
 /* 动作详情弹层的分段：知识库动作条目按原书小标题拆出的各段 */
 const DETAIL_SECTIONS = [
   { key: 'purpose', label: '练习功能' },
@@ -124,14 +131,13 @@ const EMPTY_RX = {
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-/* 自行录入表单的默认值：预填李沐阳（BJ2025090314）的完整档案，
+/* 自行录入表单的默认值：预填孙浩然（BJ2025040243）的完整档案，健康筛查六项均为「没有」，
    不改任何字段直接提交也能走通保存与生成流程 */
 const DEFAULT_FORM = {
-  name: '李沐阳', gender: '男', age: '14', grade: '初二',
-  height: '168.5', weight: '72.3', fhl: '2680',
-  resting_hr: '',
-  wsm: '8.9', ldty: '185', zwtqq: '4.2', yfzts: '', wsmwfp: '',
-  yqm: '4分32秒', bbm: '', ytxs: '3', ywqz: '',
+  name: '孙浩然', gender: '男', age: '13', grade: '初一',
+  height: '160.0', weight: '68.5', fhl: '2350',
+  wsm: '9.4', ldty: '172', zwtqq: '3.5', yfzts: '', wsmwfp: '',
+  yqm: '5分05秒', bbm: '', ytxs: '1', ywqz: '',
   ...INTAKE_DEFAULTS,
 };
 
@@ -149,9 +155,11 @@ createApp({
       generating: false,
       stage: '',
       genError: '',
-      emergency: null,
+      // 健康筛查不通过时的结论；有值即表示该学生不生成处方
+      screening: null,
       exerciseMap: {},
-      dayFilter: '全周',
+      // 右上角选中的周次（1–4），默认第一周
+      weekFilter: 1,
       pop: { show: false, pinned: false, up: false, x: 0, y: 0, pill: null },
       refPop: null,
       showForm: false,
@@ -163,10 +171,7 @@ createApp({
   },
 
   computed: {
-    isCached() {
-      return !!this.cached[this.selectedId];
-    },
-    /* ---------- 1 基本信息：原始档案（体检 / 体测 / 伤病史） ---------- */
+    /* ---------- 1 基本信息：原始档案（体检 / 体测） ---------- */
 
     /* 基本信息直接取原始档案的体检字段 */
     basic() {
@@ -187,19 +192,13 @@ createApp({
     rawFitness() {
       return (this.record && this.record.fitness_test) || {};
     },
-    rawHealth() {
-      return (this.record && this.record.health_profile) || {};
-    },
 
-    /* 体检数据：血压、心率、肺活量、视力、脊柱筛查 */
+    /* 体检数据：肺活量、视力、脊柱筛查 */
     examRows() {
       const e = this.rawExam;
-      const v = this.rawHealth.vitals || {};
       const pair = (l, r) => (l || r ? `左 ${l || '—'} / 右 ${r || '—'}` : '');
       const jz = (e.JZ || '').trim();
       return [
-        { label: '血压', value: v.blood_pressure, unit: 'mmHg' },
-        { label: '安静心率', value: v.resting_heart_rate, unit: '次/分' },
         { label: '肺活量', value: e.FHL, unit: 'ml' },
         { label: '远视力', value: pair(e.ZYSL, e.YYSL) },
         { label: '近视力', value: pair(e.ZYJSL, e.YYJSL) },
@@ -232,26 +231,6 @@ createApp({
         });
       });
       return rows;
-    },
-
-    /* 伤病史：兼容结构化条目与纯文本录入 */
-    injuryRows() {
-      return (this.rawHealth.injury_history || [])
-        .map((it) => {
-          if (typeof it === 'string') return it;
-          const head = `${it.site || ''}${it.type || ''}`;
-          const meta = [it.date, it.status].filter(Boolean).join('，');
-          return [head || it.note || '', meta && `（${meta}）`, head && it.note ? ` ${it.note}` : '']
-            .filter(Boolean).join('').trim();
-        })
-        .filter(Boolean);
-    },
-
-    /* 慢性病：档案 chronic_conditions 字符串列表 */
-    chronicRows() {
-      return (this.rawHealth.chronic_conditions || [])
-        .map((t) => String(t).trim())
-        .filter(Boolean);
     },
 
     goalOptions() {
@@ -296,52 +275,71 @@ createApp({
       ];
     },
 
-    /* ---------- 4 一周训练课表 ---------- */
+    /* ---------- 4 四周训练计划 ---------- */
 
-    /* 周计划 → 课表行：每天一行，动作按 热身→主体→放松 的块顺序平铺成标签 */
+    /* 4 周计划 → 每周一块：本周概况 + 周一到周日的课表行。
+       课表每天一行，动作按 热身→主体→放松 的块顺序平铺成标签 */
     schedule() {
-      return (this.rx.weekly_plan || []).map((d) => {
-        const pills = [];
-        (d.blocks || []).forEach((b, bi) => {
-          (b.items || []).forEach((it, ii) => {
-            const category = this.categoryOf(it);
-            pills.push({
-              key: `${d.day}-${bi}-${ii}`,
-              id: it.exercise_id,
-              name: it.name,
-              dosage: it.dosage || '',
-              notes: it.notes || '',
-              phase: b.phase || '',
-              category,
-              cls: CATEGORY_STYLE[category] || 'other',
-              refs: it.evidence_ids || [],
-              // 常规活动的名称没有在知识库摘录里找到：后端标记为待核实
-              unverified: it.verified === false,
+      return (this.rx.weekly_plan || []).filter((w) => w.week && Array.isArray(w.days)).map((w) => {
+        const days = w.days.map((d) => {
+          const pills = [];
+          (d.blocks || []).forEach((b, bi) => {
+            (b.items || []).forEach((it, ii) => {
+              const category = this.categoryOf(it);
+              pills.push({
+                key: `${w.week}-${d.day}-${bi}-${ii}`,
+                id: it.exercise_id,
+                name: it.name,
+                dosage: it.dosage || '',
+                notes: it.notes || '',
+                phase: b.phase || '',
+                category,
+                cls: CATEGORY_STYLE[category] || 'other',
+                refs: it.evidence_ids || [],
+                // 常规活动的名称没有在知识库摘录里找到：后端标记为待核实
+                unverified: it.verified === false,
+              });
             });
           });
+          return {
+            key: `${w.week}-${d.day}`,
+            day: d.day,
+            theme: d.theme || (d.is_training_day ? '训练日' : '休息'),
+            rest: !d.is_training_day,
+            pills,
+            minutes: d.is_training_day && d.total_minutes ? `约 ${d.total_minutes} 分钟` : '—',
+          };
         });
         return {
-          day: d.day,
-          theme: d.theme || (d.is_training_day ? '训练日' : '休息'),
-          rest: !d.is_training_day,
-          rationale: d.rationale || '',
-          refs: d.evidence_ids || [],
-          pills,
-          minutes: d.total_minutes ? `约 ${d.total_minutes} 分钟` : '—',
+          week: w.week,
+          title: weekTitle(w.week),
+          phase: w.phase || '',
+          focus: w.focus || '',
+          change: w.change || '',
+          condition: w.condition || '',
+          rationale: w.rationale || '',
+          refs: w.evidence_ids || [],
+          days,
+          load: w.sessions_per_week ? `每周训练 ${w.sessions_per_week} 天` : '',
+          level: w.intensity_level || '',
+          levelCls: INTENSITY_STYLE[w.intensity_level] || '',
+          levelNote: w.intensity_note || '',
         };
       });
     },
-    visibleSchedule() {
-      if (this.dayFilter === '全周') return this.schedule;
-      return this.schedule.filter((d) => d.day === this.dayFilter);
+    /* 当前显示的周次：默认第一周 */
+    activeWeek() {
+      const weeks = this.schedule.map((w) => w.week);
+      return weeks.includes(this.weekFilter) ? this.weekFilter : (weeks[0] || 0);
     },
-    dayTabs() {
-      return ['全周', ...this.schedule.map((d) => d.day)];
+    /* 旧版留档（一周课表，或没有每日安排的 4 周计划）：不渲染，提示重新生成 */
+    legacyPlan() {
+      return (this.rx.weekly_plan || []).length > 0 && !this.schedule.length;
     },
     /* 图例只列出本处方实际用到的类别组 */
     legendCats() {
       const seen = new Set();
-      this.schedule.forEach((d) => d.pills.forEach((p) => seen.add(p.cls)));
+      this.schedule.forEach((w) => w.days.forEach((d) => d.pills.forEach((p) => seen.add(p.cls))));
       const labels = this.hasEvidenceChain ? LEGEND_LABELS : LEGACY_LEGEND_LABELS;
       return labels.filter((l) => seen.has(l.cls));
     },
@@ -410,15 +408,15 @@ createApp({
   },
 
   watch: {
-    /* 切换学生：有已生成结果就直接载入，没有就清空版面等待生成。
+    /* 切换学生：载入已有结果或健康筛查结论，都没有就清空版面等待生成。
        录入新档案时 selectedId 由代码设置，由该流程处理，这里跳过 */
     selectedId(id) {
       if (!id || this.generating) return;
       if (this.hasData && this.rx.student_id === id) return;
       this.onStudentChange();
     },
-    /* 切换日期标签时收起已钉住的动作详情弹层（全周视图不展示弹层） */
-    dayFilter() {
+    /* 切换周次时收起已钉住的动作详情弹层：它指向的那一周已经不显示了 */
+    weekFilter() {
       this.closePop();
     },
   },
@@ -464,10 +462,33 @@ createApp({
   methods: {
     /* ---------- 切换学生 / 预生成结果 ---------- */
 
-    onStudentChange() {
+    /* 切换学生：载入已有的处方，没有留档就清空版面等待生成。
+       健康筛查不通过的学生不会有处方，只显示筛查结论 */
+    async onStudentChange() {
+      // 报告版面挂在 v-if="!showForm" 下：先收起录入表单，结果才看得见
       this.showForm = false;
-      if (this.isCached) this.loadCached();
-      else this.resetState();
+      this.resetState();
+      try {
+        const res = await fetch(`/api/v1/pregenerated/${this.selectedId}`);
+        if (res.status === 404) return;
+        if (!res.ok) {
+          this.genError = `载入失败：${(await res.json()).detail || res.status}`;
+          return;
+        }
+        const data = await res.json();
+        // 原始档案单独拉取：报告头部的基本信息 / 体检 / 体测直接展示档案原文
+        this.fetchRecord(this.selectedId);
+
+        if (data.screening) { this.screening = data.screening; }
+
+        if (data.prescription) {
+          this.applyResult(data.prescription);
+        } else if (!data.screening) {
+          this.genError = '该学生的已有结果不含处方内容，可点「生成处方」生成';
+        }
+      } catch (err) {
+        this.genError = `载入失败：${err}`;
+      }
     },
 
     refreshCached() {
@@ -479,33 +500,6 @@ createApp({
           this.cached = map;
         })
         .catch(() => {});
-    },
-
-    async loadCached() {
-      if (!this.isCached || this.generating) return;
-      // 报告版面挂在 v-if="!showForm" 下：先收起录入表单，结果才看得见
-      this.showForm = false;
-      this.resetState();
-      // 原始档案单独拉取：报告头部的基本信息 / 体检 / 体测 / 伤病史直接展示档案原文
-      this.fetchRecord(this.selectedId);
-      try {
-        const res = await fetch(`/api/v1/pregenerated/${this.selectedId}`);
-        if (!res.ok) {
-          this.genError = `载入失败：${(await res.json()).detail || res.status}`;
-          return;
-        }
-        const data = await res.json();
-
-        if (data.emergency) { this.emergency = data.emergency; }
-
-        if (data.prescription) {
-          this.applyResult(data.prescription);
-        } else if (!data.emergency) {
-          this.genError = '该学生的已有结果不含处方内容，可点「生成处方」生成';
-        }
-      } catch (err) {
-        this.genError = `载入失败：${err}`;
-      }
     },
 
     /* ---------- 实时生成 ---------- */
@@ -541,9 +535,9 @@ createApp({
       this.record = null;
       this.hasData = false;
       this.genError = '';
-      this.emergency = null;
+      this.screening = null;
       this.aiMessages = [];
-      this.dayFilter = '全周';
+      this.weekFilter = 1;
       this.closePop();
       document.title = '运动处方报告';
     },
@@ -602,7 +596,7 @@ createApp({
       location.href = '/profile?id=' + encodeURIComponent(this.selectedId);
     },
 
-    /* 导出 PDF：收起浮层后走浏览器打印，对话框里选「存储为 PDF」。
+    /* 导出 PDF：收起浮层后走浏览器打印，对话框里选「存储为 PDF」。四周的课表在打印样式里全部展开。
        打印前临时改页面标题，导出文件的默认文件名即带上学生姓名与日期 */
     exportPdf() {
       if (!this.hasData) return;
@@ -619,10 +613,11 @@ createApp({
 
     buildRecord() {
       const f = this.form;
-      this.formError = (!f.name || !f.age || !f.height || !f.weight)
-        ? '请至少填写姓名、年龄、身高、体重'
-        : this.intakeError();
-      if (this.formError) return null;
+      if (!f.name || !f.age || !f.height || !f.weight) {
+        this.formError = '请至少填写姓名、年龄、身高、体重';
+        return null;
+      }
+      this.formError = '';
       const today = new Date().toISOString().slice(0, 10);
       return {
         student_id: '',
@@ -637,9 +632,6 @@ createApp({
           WSMCJ: f.wsm, LDTYCJ: f.ldty, ZWTQQCJ: f.zwtqq, YFZTSCJ: f.yfzts,
           WSMWFPCJ: f.wsmwfp,
           YQMCJ: f.yqm, BBMCJ: f.bbm, YTXSCJ: f.ytxs, YWQZCJ: f.ywqz,
-        },
-        health_profile: {
-          vitals: { resting_heart_rate: f.resting_hr },
         },
         ...this.intakeBlocks(),
       };
@@ -707,9 +699,11 @@ createApp({
           this.applyResult(payload);
           this.pushAiNote('运动处方生成完成。');
           break;
-        case 'emergency':
-          this.emergency = payload;
-          this.pushAiNote('命中急症关键词，已熔断，不再调用模型。');
+        case 'screening':
+          this.screening = payload;
+          // 抽屉会盖住右侧的筛查结论，这次没有模型输出可看，直接收起
+          this.aiOpen = false;
+          this.pushAiNote(`健康筛查结论：${payload.conclusion}，不生成运动处方。`);
           break;
         case 'error':
           this.genError = payload.message;

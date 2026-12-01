@@ -6,7 +6,7 @@
 <title>运动处方报告</title>
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/marked@12.0.2/marked.min.js"></script>
-<link rel="stylesheet" href="/static/report.css?v=20261201a" />
+<link rel="stylesheet" href="/static/report.css?v=20261201e" />
 </head>
 <body>
 <div id="report">
@@ -45,10 +45,19 @@
 
   <div class="gen-alert" v-if="genError">{{ genError }}</div>
 
-  <div class="gen-alert" v-if="emergency">
-    <strong>{{ emergency.title }}</strong>
-    <p>{{ emergency.message }}</p>
-    <ul><li v-for="a in emergency.immediate_advice" :key="a">{{ a }}</li></ul>
+  <!-- 健康筛查不通过：给出筛查结论与处理提示，不生成运动处方 -->
+  <div class="gen-alert" :class="screening.kind" v-if="screening">
+    <strong>健康筛查结论：{{ screening.conclusion }}</strong>
+    <p>{{ screening.message }}</p>
+    <ul class="scr-items">
+      <li v-for="it in screening.items" :key="it.key">
+        <span class="scr-q">{{ it.question }}<em>{{ it.answer }}</em></span>
+        <span class="scr-do">{{ it.handling }}</span>
+      </li>
+    </ul>
+    <ul><li v-for="a in screening.advice" :key="a">{{ a }}</li></ul>
+    <p>{{ screening.next_step }}</p>
+    <p class="scr-foot">{{ screening.disclaimer }}</p>
   </div>
 
   <!-- 自行录入档案 -->
@@ -70,7 +79,6 @@
         <label>身高（cm）*<input v-model.trim="form.height" placeholder="168.5" /></label>
         <label>体重（kg）*<input v-model.trim="form.weight" placeholder="55.0" /></label>
         <label>肺活量（ml）<input v-model.trim="form.fhl" placeholder="2600" /></label>
-        <label>安静心率（次/分）<input v-model.trim="form.resting_hr" placeholder="72" /></label>
       </div>
     </div>
 
@@ -91,7 +99,7 @@
 
     <div class="fp-sec">
       <h4>运动前健康筛查</h4>
-      <p class="fp-note">请与监护人共同完成。「不清楚」与「没有」不是一回事，不了解的请选「不清楚」。</p>
+      <p class="fp-note">请与监护人共同完成。「不清楚」与「没有」不是一回事，不了解的请选「不清楚」。六项均为「没有」才会生成运动处方。</p>
       <div class="fp-grid">
         <label class="w2" v-for="(q, i) in intake.questions" :key="q.key">{{ i + 1 }}. {{ q.text }}
           <select v-model="form.screening[q.key]" :class="{ flagged: form.screening[q.key] !== '没有' }">
@@ -240,24 +248,6 @@
             </div>
             <p class="sub-empty" v-else>暂无体质测试成绩记录。</p>
           </div>
-
-          <!-- 1.3 伤病史与慢性病 -->
-          <div class="sub-sec two">
-            <div>
-              <h4 class="sub-title">伤病史</h4>
-              <ul class="injury-list" v-if="injuryRows.length">
-                <li v-for="(t, i) in injuryRows" :key="i">{{ t }}</li>
-              </ul>
-              <p class="sub-empty" v-else>无</p>
-            </div>
-            <div>
-              <h4 class="sub-title">慢性病</h4>
-              <ul class="injury-list" v-if="chronicRows.length">
-                <li v-for="(t, i) in chronicRows" :key="'c' + i">{{ t }}</li>
-              </ul>
-              <p class="sub-empty" v-else>无</p>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -298,10 +288,10 @@
         </div>
       </section>
 
-      <!-- 4 详细执行内容：按天的一周训练课表，动作标签颜色 = 类别 -->
+      <!-- 4 详细执行内容：4 周训练计划，右上角切换周次，每周是周一到周日的课表，动作标签颜色 = 类别 -->
       <section class="sec">
         <div class="sec-head blue">
-          <i>4</i><h3>详细执行内容</h3>
+          <i>4</i><h3>详细执行内容</h3><span class="sec-note">4 周计划 · 循序渐进</span>
         </div>
 
         <div class="sec-body">
@@ -313,43 +303,60 @@
                 <em v-for="c in legendCats" :key="c.cls" class="pill" :class="'pill-' + c.cls">{{ c.label }}</em>
               </div>
               <div class="sched-tabs">
-                <button v-for="t in dayTabs" :key="t" type="button"
-                        :class="{ on: dayFilter === t }" @click="dayFilter = t">{{ t }}</button>
+                <button v-for="w in schedule" :key="w.week" type="button"
+                        :class="{ on: activeWeek === w.week }" @click="weekFilter = w.week">{{ w.title }}</button>
               </div>
             </div>
-            <div class="dt-scroll">
-              <table class="sched-table">
-                <thead>
-                  <tr><th>日期</th><th>训练安排</th><th>时长</th></tr>
-                </thead>
-                <tbody>
-                  <tr v-for="d in visibleSchedule" :key="d.day" :class="{ rest: d.rest }">
-                    <td class="sd-day">
-                      <strong>{{ d.day }}</strong>
-                      <span>{{ d.theme }}</span>
-                    </td>
-                    <td class="sd-items">
-                      <template v-for="(p, pi) in d.pills" :key="p.key">
-                        <button type="button"
-                                class="pill" :class="['pill-' + p.cls, { 'pill-unverified': p.unverified }]"
-                                @click="pillClick($event, p)">
-                          {{ p.name }}<i v-if="p.dosage"> · {{ p.dosage }}</i><em v-if="p.unverified">待核实</em>
-                        </button>
-                        <span v-if="pi < d.pills.length - 1" class="pill-arrow" aria-hidden="true">→</span>
-                      </template>
-                      <p class="sd-why" v-if="dayFilter !== '全周' && d.rationale"><span>为什么这样练</span>{{ d.rationale }}
-                        <span class="refs inline" v-if="d.refs.length">
-                          <button type="button" v-for="id in d.refs" :key="id" :title="refTitle(id)" @click="openRef(id)">{{ id }}</button>
-                        </span>
-                      </p>
-                    </td>
-                    <td class="sd-min">{{ d.minutes }}</td>
-                  </tr>
-                </tbody>
-              </table>
+
+            <!-- 四周都渲染，页面上只显示选中的一周；导出 PDF 时四周全部展开 -->
+            <div class="week-panel" v-for="w in schedule" :key="w.week" v-show="activeWeek === w.week">
+              <div class="week-card">
+                <div class="wk-head">
+                  <strong>{{ w.title }}</strong>
+                  <span class="wk-phase" v-if="w.phase">{{ w.phase }}</span>
+                  <em class="sd-level" :class="w.levelCls" v-if="w.level">{{ w.level }}</em>
+                  <span class="wk-load" v-if="w.load">{{ w.load }}</span>
+                </div>
+                <p class="wk-focus" v-if="w.focus">{{ w.focus }}</p>
+                <p class="sd-why" v-if="w.levelNote"><span>强度感受</span>{{ w.levelNote }}</p>
+                <p class="sd-why" v-if="w.change"><span>本周调整</span>{{ w.change }}</p>
+                <p class="sd-why" v-if="w.condition"><span>进阶条件</span>{{ w.condition }}</p>
+                <p class="sd-why" v-if="w.rationale"><span>为什么这样练</span>{{ w.rationale }}
+                  <span class="refs inline" v-if="w.refs.length">
+                    <button type="button" v-for="id in w.refs" :key="id" :title="refTitle(id)" @click="openRef(id)">{{ id }}</button>
+                  </span>
+                </p>
+              </div>
+              <div class="dt-scroll">
+                <table class="sched-table">
+                  <thead>
+                    <tr><th>日期</th><th>训练安排</th><th>时长</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="d in w.days" :key="d.key" :class="{ rest: d.rest }">
+                      <td class="sd-day">
+                        <strong>{{ d.day }}</strong>
+                        <span>{{ d.theme }}</span>
+                      </td>
+                      <td class="sd-items">
+                        <template v-for="(p, pi) in d.pills" :key="p.key">
+                          <button type="button"
+                                  class="pill" :class="['pill-' + p.cls, { 'pill-unverified': p.unverified }]"
+                                  @click="pillClick($event, p)">
+                            {{ p.name }}<i v-if="p.dosage"> · {{ p.dosage }}</i><em v-if="p.unverified">待核实</em>
+                          </button>
+                          <span v-if="pi < d.pills.length - 1" class="pill-arrow" aria-hidden="true">→</span>
+                        </template>
+                      </td>
+                      <td class="sd-min">{{ d.minutes }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </template>
-          <p class="dt-empty" v-else>生成处方后，这里按天展示一周训练课表。</p>
+          <p class="dt-empty" v-else-if="legacyPlan">这份处方是旧版格式，没有 4 周的每日安排，点「生成处方」重新生成后即可看到。</p>
+          <p class="dt-empty" v-else>生成处方后，这里按周展示 4 周训练计划，每周是周一到周日的安排。</p>
         </div>
       </section>
 
@@ -498,7 +505,7 @@
 
 <script src="/static/sse.js?v=20261118"></script>
 <script src="/static/ai-panel.js?v=20261118"></script>
-<script src="/static/intake-form.js?v=20261201a"></script>
-<script src="/static/report.js?v=20261201a"></script>
+<script src="/static/intake-form.js?v=20261201b"></script>
+<script src="/static/report.js?v=20261201e"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 {
   "version": "v1.0.0",
   "updated_at": "2026-12-01",
-  "schema_note": "physical_exam 与 fitness_test 沿用体检结果表、体质结果表原字段名与字符串格式，便于对接真实系统；health_profile 为处方生成所需的健康扩展层。health_screening 为运动前健康筛查六项，取值「没有」「有」「不清楚」；goals_and_activity 为训练目标与已有运动；training_environment 为训练环境与时间。",
+  "schema_note": "physical_exam 与 fitness_test 沿用体检结果表、体质结果表原字段名与字符串格式，便于对接真实系统；health_screening 为运动前健康筛查六项，取值「没有」「有」「不清楚」，六项均为「没有」才生成运动处方；goals_and_activity 为训练目标与已有运动；training_environment 为训练环境与时间。",
   "students": [
     {
       "student_id": "BJ2025090314",
@@ -42,28 +42,6 @@
         "YWQZCJ": "",
         "YQMCJ": "4分32秒",
         "YTXSCJ": "3"
-      },
-      "health_profile": {
-        "chronic_conditions": [
-          "哮喘（轻度间歇性，近一年未急性发作）"
-        ],
-        "medications": [
-          "沙丁胺醇气雾剂（按需使用）"
-        ],
-        "injury_history": [
-          {
-            "site": "右踝",
-            "type": "韧带扭伤",
-            "date": "2025-04",
-            "status": "已恢复",
-            "note": "剧烈变向时偶有酸胀"
-          }
-        ],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "",
-          "blood_pressure": ""
-        }
       },
       "health_screening": {
         "acute_warning": "没有",
@@ -138,18 +116,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [
-          "跑步 400 米后明显气促，需停下步行"
-        ],
-        "vitals": {
-          "resting_heart_rate": "78",
-          "blood_pressure": "105/68"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -222,16 +188,6 @@
         "YWQZCJ": "32",
         "YQMCJ": "",
         "YTXSCJ": ""
-      },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "82",
-          "blood_pressure": "100/62"
-        }
       },
       "health_screening": {
         "acute_warning": "没有",
@@ -306,18 +262,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [
-          "长时间坐姿后右侧肩背酸痛"
-        ],
-        "vitals": {
-          "resting_heart_rate": "74",
-          "blood_pressure": "108/70"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -389,24 +333,6 @@
         "YWQZCJ": "",
         "YQMCJ": "4分00秒",
         "YTXSCJ": "2"
-      },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [
-          {
-            "site": "右肩",
-            "type": "肩部撞击感",
-            "date": "2025-06",
-            "status": "偶有不适",
-            "note": "过顶推举时右肩前侧疼痛"
-          }
-        ],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "66",
-          "blood_pressure": "118/74"
-        }
       },
       "health_screening": {
         "acute_warning": "没有",
@@ -482,16 +408,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "88",
-          "blood_pressure": "95/60"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -565,18 +481,6 @@
         "YQMCJ": "5分05秒",
         "YTXSCJ": "1"
       },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [
-          "上楼梯后气促明显"
-        ],
-        "vitals": {
-          "resting_heart_rate": "86",
-          "blood_pressure": "122/78"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -649,19 +553,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [
-          "入睡困难",
-          "颈肩僵硬"
-        ],
-        "vitals": {
-          "resting_heart_rate": "80",
-          "blood_pressure": "110/72"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -732,16 +623,6 @@
         "YWQZCJ": "28",
         "YQMCJ": "",
         "YTXSCJ": ""
-      },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "80",
-          "blood_pressure": "98/60"
-        }
       },
       "health_screening": {
         "acute_warning": "没有",
@@ -816,26 +697,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [
-          {
-            "site": "左膝",
-            "type": "髌股关节疼痛",
-            "date": "2025-08",
-            "status": "恢复期",
-            "note": "上下楼梯与深蹲时左膝前侧疼痛，已就诊并接受理疗，医生嘱避免深屈膝与跳跃"
-          }
-        ],
-        "recent_symptoms": [
-          "久坐起身时左膝发僵"
-        ],
-        "vitals": {
-          "resting_heart_rate": "76",
-          "blood_pressure": "104/66"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -907,24 +768,6 @@
         "YWQZCJ": "",
         "YQMCJ": "3分38秒",
         "YTXSCJ": "14"
-      },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [
-          {
-            "site": "左踝",
-            "type": "韧带扭伤",
-            "date": "2024-11",
-            "status": "已恢复",
-            "note": "无遗留症状"
-          }
-        ],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "58",
-          "blood_pressure": "115/70"
-        }
       },
       "health_screening": {
         "acute_warning": "没有",
@@ -1002,16 +845,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "85",
-          "blood_pressure": "96/62"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -1083,21 +916,6 @@
         "YWQZCJ": "",
         "YQMCJ": "免测",
         "YTXSCJ": "0"
-      },
-      "health_profile": {
-        "chronic_conditions": [
-          "血压偏高（校医复测 145/92 mmHg，未经专科确诊）"
-        ],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [
-          "快走十分钟后头晕",
-          "夜间睡眠打鼾明显"
-        ],
-        "vitals": {
-          "resting_heart_rate": "92",
-          "blood_pressure": "145/92"
-        }
       },
       "health_screening": {
         "acute_warning": "没有",
@@ -1171,23 +989,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [
-          "缺铁性贫血（2025 年 6 月确诊，口服补铁中）"
-        ],
-        "medications": [
-          "多糖铁复合物胶囊（每日一次）"
-        ],
-        "injury_history": [],
-        "recent_symptoms": [
-          "运动后易疲劳",
-          "偶有体位性头晕"
-        ],
-        "vitals": {
-          "resting_heart_rate": "88",
-          "blood_pressure": "100/62"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -1260,16 +1061,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "",
-          "blood_pressure": ""
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -1337,16 +1128,6 @@
         "YWQZCJ": "30",
         "YQMCJ": "",
         "YTXSCJ": ""
-      },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "84",
-          "blood_pressure": "100/64"
-        }
       },
       "health_screening": {
         "acute_warning": "没有",
@@ -1421,21 +1202,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [
-          "哮喘（控制良好，长期吸入糖皮质激素）"
-        ],
-        "medications": [
-          "布地奈德福莫特罗吸入剂（每日两次）",
-          "沙丁胺醇气雾剂（按需使用）"
-        ],
-        "injury_history": [],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "70",
-          "blood_pressure": "112/70"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -1508,16 +1274,6 @@
         "YWQZCJ": "",
         "YQMCJ": "3分45秒",
         "YTXSCJ": "12"
-      },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [],
-        "vitals": {
-          "resting_heart_rate": "62",
-          "blood_pressure": "110/68"
-        }
       },
       "health_screening": {
         "acute_warning": "没有",
@@ -1593,18 +1349,6 @@
         "YQMCJ": "",
         "YTXSCJ": ""
       },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [
-          "跳绳后双侧小腿前侧酸痛"
-        ],
-        "vitals": {
-          "resting_heart_rate": "88",
-          "blood_pressure": "108/68"
-        }
-      },
       "health_screening": {
         "acute_warning": "没有",
         "exercise_cardiac_symptoms": "没有",
@@ -1677,19 +1421,6 @@
         "YWQZCJ": "",
         "YQMCJ": "4分15秒",
         "YTXSCJ": "7"
-      },
-      "health_profile": {
-        "chronic_conditions": [],
-        "medications": [],
-        "injury_history": [],
-        "recent_symptoms": [
-          "近两周跑步时出现胸闷与心前区压迫感，休息数分钟后缓解",
-          "一次训练中出现眼前发黑"
-        ],
-        "vitals": {
-          "resting_heart_rate": "74",
-          "blood_pressure": "126/80"
-        }
       },
       "health_screening": {
         "acute_warning": "没有",

@@ -21,14 +21,13 @@ from app.services.data_loader import (
     all_students,
     find_student,
     load_saved_result,
-    record_emergency,
     save_student,
     saved_result_ids,
 )
 from app.services.kb import exercises as kb_exercises
 from app.services.kb import rerank, store
 from app.services.kb.store import KnowledgeBaseUnavailable
-from app.services.safety import check_emergency
+from app.services.screening import check_screening
 
 router = APIRouter(prefix="/api/v1")
 
@@ -42,7 +41,6 @@ class StudentSummary(BaseModel):
     age: str
     height_cm: str
     weight_kg: str
-    highlights: list[str]
 
 
 class ProfileRequest(BaseModel):
@@ -51,16 +49,6 @@ class ProfileRequest(BaseModel):
 
 class PrescriptionRequestBody(BaseModel):
     record: HealthRecord
-
-
-def _highlights(student: dict[str, Any]) -> list[str]:
-    profile = student.get("health_profile") or {}
-    notes: list[str] = []
-    notes.extend(profile.get("chronic_conditions") or [])
-    for injury in profile.get("injury_history") or []:
-        notes.append(f"{injury.get('site', '')}{injury.get('type', '')}（{injury.get('status', '')}）")
-    notes.extend(profile.get("recent_symptoms") or [])
-    return notes[:3]
 
 
 def _knowledge_base_status() -> dict[str, Any]:
@@ -101,7 +89,6 @@ def list_students() -> list[StudentSummary]:
                 age=exam.get("NL", ""),
                 height_cm=exam.get("SG", ""),
                 weight_kg=exam.get("TZ", ""),
-                highlights=_highlights(student),
             )
         )
     return summaries
@@ -159,20 +146,43 @@ def get_exercise(exercise_id: str) -> dict[str, Any]:
     return {**exercise.detail(), "group": exercise.group}
 
 
+def _saved_view(student_id: str) -> dict[str, Any] | None:
+    """一名学生可直接载入的内容：留档的画像与处方，加上按当前档案得出的健康筛查结论。
+
+    筛查不通过时不返回处方，即使磁盘上留有以前生成的处方。
+    既没有留档、筛查也通过的学生返回 None。
+    """
+    student = find_student(student_id)
+    if student is None:
+        return None
+    block = check_screening(student)
+    saved = load_saved_result(student_id) or {}
+    if not saved and block is None:
+        return None
+    return {
+        "student_id": student_id,
+        "name": student.get("name", ""),
+        "generated_at": saved.get("generated_at", ""),
+        "profile": saved.get("profile"),
+        "prescription": None if block else saved.get("prescription"),
+        "screening": block.model_dump() if block else None,
+    }
+
+
 @router.get("/pregenerated")
 def list_saved_results() -> dict[str, Any]:
     """有留档结果可直接载入的学生清单（profiles ∪ prescriptions）。"""
     items = []
     for student_id in saved_result_ids():
-        data = load_saved_result(student_id)
+        data = _saved_view(student_id)
         if data is None:
             continue
         items.append(
             {
                 "student_id": student_id,
-                "name": data.get("name", ""),
-                "generated_at": data.get("generated_at", ""),
-                "has_prescription": data.get("prescription") is not None,
+                "name": data["name"],
+                "generated_at": data["generated_at"],
+                "has_prescription": data["prescription"] is not None,
             }
         )
     return {"count": len(items), "items": items}
@@ -180,8 +190,8 @@ def list_saved_results() -> dict[str, Any]:
 
 @router.get("/pregenerated/{student_id}")
 def get_saved_result(student_id: str) -> dict[str, Any]:
-    """读取留档的画像与处方（由 profiles/ 与 prescriptions/ 拼装），不调用模型。"""
-    data = load_saved_result(student_id)
+    """读取留档的画像与处方，连同健康筛查结论，不调用模型。"""
+    data = _saved_view(student_id)
     if data is None:
         raise HTTPException(
             status_code=404, detail=f"{student_id} 还没有生成过结果，请点「生成处方」实时生成"
@@ -191,22 +201,18 @@ def get_saved_result(student_id: str) -> dict[str, Any]:
 
 @router.post("/profile:analyze")
 async def analyze_profile(body: ProfileRequest) -> dict[str, Any]:
-    """健康档案理解：国标查表 + 体质画像。"""
-    record_dict = body.record.model_dump()
-
-    emergency = check_emergency(record_dict)
-    if emergency is not None:
-        record_emergency(
-            body.record.student_id, body.record.name, emergency.model_dump()
-        )
-        return {"emergency": emergency.model_dump(), "profile": None}
+    """健康档案理解：国标查表 + 体质画像。筛查结论一并返回，但不影响画像生成。"""
+    block = check_screening(body.record.model_dump())
 
     try:
         profile = await profile_service.analyze_profile(body.record)
     except LLMError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    return {"emergency": None, "profile": profile.model_dump()}
+    return {
+        "screening": block.model_dump() if block else None,
+        "profile": profile.model_dump(),
+    }
 
 
 def _sse(event: str, data: Any) -> str:
@@ -221,26 +227,19 @@ async def analyze_profile_stream(body: ProfileRequest) -> StreamingResponse:
     """健康档案理解，以 SSE 流式返回模型输出过程。
 
     事件类型：
+      screening  健康筛查不通过时的结论（只是告知，画像照常生成）
       status     进度说明（开始生成、国标查表结果）
       token      模型原始输出片段（phase=profile）
       retry      触发了一次重生成
-      emergency  急症熔断
       result     最终画像 JSON
       error      生成失败（含知识库不可用）
       done       流结束
     """
 
     async def event_stream():
-        record_dict = body.record.model_dump()
-
-        emergency = check_emergency(record_dict)
-        if emergency is not None:
-            record_emergency(
-                body.record.student_id, body.record.name, emergency.model_dump()
-            )
-            yield _sse("emergency", emergency.model_dump())
-            yield _sse("done", {"ok": False})
-            return
+        block = check_screening(body.record.model_dump())
+        if block is not None:
+            yield _sse("screening", block.model_dump())
 
         yield _sse("status", {"message": "正在生成体质画像", "phase": "profile"})
         try:
@@ -276,30 +275,23 @@ async def generate_prescription(body: PrescriptionRequestBody) -> StreamingRespo
     """一人一策运动处方，以 SSE 流式返回。
 
     事件类型：
-      status  进度说明（开始生成、知识库检索结果）
-      token   模型原始输出片段
-      retry   触发了一次重生成，data 为问题清单
-      result  最终处方 JSON
-      error   生成失败（含知识库不可用）
-      done    流结束
+      screening  健康筛查不通过：返回筛查结论，不生成处方
+      status     进度说明（开始生成、知识库检索结果）
+      token      模型原始输出片段
+      retry      触发了一次重生成，data 为问题清单
+      result     最终处方 JSON
+      error      生成失败（含知识库不可用）
+      done       流结束
     """
 
     async def event_stream():
-        record_dict = body.record.model_dump()
-
-        emergency = check_emergency(record_dict)
-        if emergency is not None:
-            record_emergency(
-                body.record.student_id, body.record.name, emergency.model_dump()
-            )
-            yield _sse("emergency", emergency.model_dump())
-            yield _sse("done", {"ok": False})
-            return
-
-        yield _sse("status", {"message": "正在生成运动处方", "phase": "prescription"})
         try:
             async for kind, payload in prescription_service.stream_prescription(body.record):
-                if kind == "status":
+                if kind == "screening":
+                    yield _sse("screening", payload.model_dump())
+                    yield _sse("done", {"ok": False})
+                    return
+                elif kind == "status":
                     yield _sse("status", {"message": payload, "phase": "prescription"})
                 elif kind == "thinking":
                     yield _sse("thinking", {"text": payload, "phase": "prescription"})
