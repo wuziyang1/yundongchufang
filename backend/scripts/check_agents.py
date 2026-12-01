@@ -204,19 +204,40 @@ def check_rules() -> None:
 
     print("安全审核")
     contents = list(units.values())
-    finds("占位意见通过", reviewer.check(reviewer.mock(plan["cautions"], CONTEXT), units=contents, valid_ids=set()))
-    finds("代号不存在、没有风险提示",
-          reviewer.check({"issues": [{"ref": "Q1", "problem": "占位"}]}, units=contents, valid_ids=set()),
-          "代号不存在", "至少 1 条")
+    placeholder = reviewer.mock(contents, plan["cautions"], CONTEXT)
+    finds("占位意见通过", reviewer.check(copy.deepcopy(placeholder), units=contents, valid_ids=set()))
+    case("占位意见只给第一个单元的第一个主体条目挂风险", [risk["ref"] for risk in placeholder["item_risks"]] == ["A2"])
+    finds("没有风险的处方可以一条都不写",
+          reviewer.check({"issues": [], "item_risks": []}, units=contents, valid_ids=set()))
+    finds("代号不存在",
+          reviewer.check({"issues": [{"ref": "Q1", "problem": "占位"}],
+                          "item_risks": [{"ref": "Q2", "level": "中", "reason": "占位", "action": "占位"}]},
+                         units=contents, valid_ids=set()),
+          "issues 的 ref", "Q1", "item_risks 的 ref", "Q2")
     review = {
-        "issues": [],
-        "risk_notes": [{"level": "严重", "item": "占位", "reason": "占位", "action": "占位", "evidence_ids": ["E1", "E7"]}],
+        "issues": [{"ref": "A3", "problem": "占位", "suggestion": "占位"}],
+        "item_risks": [
+            {"ref": "a2", "level": "严重", "reason": "占位", "action": "占位", "evidence_ids": ["E1", "E7"]},
+            {"ref": "A2", "level": "低", "reason": "同一个条目的第二条", "action": "占位"},
+            {"ref": "A3", "level": "中", "reason": "已经列进 issues", "action": "占位"},
+            {"ref": "A4", "level": "中", "reason": "只写了风险", "action": ""},
+            {"ref": "B1", "level": "", "reason": "", "action": ""},
+        ],
         "forbidden_or_limited": [{"target": "跳跃", "restriction": "禁止（前两周）", "reason": "占位"}],
     }
-    finds("等级不在高中低、引用了没交给它的编号", reviewer.check(review, units=contents, valid_ids={"E1"}), "level 只能是", "E7")
+    finds("等级不在高中低、缺应对措施、引用了没交给它的编号",
+          reviewer.check(review, units=contents, valid_ids={"E1"}), "level 只能是", "怎么避免", "E7")
     limit = review["forbidden_or_limited"][0]
-    case("运动禁忌的取值归一", limit["restriction"] == "禁止" and limit["source"] == "安全"
-         and review["risk_notes"][0]["evidence_ids"] == ["E1"])
+    case("运动禁忌的取值归一", limit["restriction"] == "禁止" and limit["source"] == "安全")
+    case("每个条目至多一条风险；列进 issues 的、什么都没写的不留",
+         [risk["ref"] for risk in review["item_risks"]] == ["A2", "A4"]
+         and review["item_risks"][0]["evidence_ids"] == ["E1"], review["item_risks"])
+    reviewed = copy.deepcopy(contents)
+    reviewer.attach_risks(reviewed, review["item_risks"])
+    items = [item for unit in reviewed for block in unit["blocks"] for item in block["items"]]
+    case("风险挂到条目上，其余条目没有",
+         items[1]["risk"] == {"level": "严重", "reason": "占位", "action": "占位", "evidence_ids": ["E1"]}
+         and [index for index, item in enumerate(items) if "risk" in item] == [1, 3])
 
     print("处方总述")
     values = {"frequency": "每周 3 天", "time": "单次 30 分钟", "volume": "每周 90 分钟"}
@@ -371,6 +392,11 @@ def _main_names(result: Any) -> list[str]:
     return [item.name for item in result.weekly_plan[0].days[0].blocks[1].items]
 
 
+def _risky(result: Any, week: int = 0) -> list[str]:
+    """某一周里带风险提示的条目名称（按出现顺序，不去重）。"""
+    return [item.name for day in result.weekly_plan[week].days for block in day.blocks for item in block.items if item.risk]
+
+
 async def check_pipeline() -> None:
     print("编排")
 
@@ -381,25 +407,36 @@ async def check_pipeline() -> None:
 
     calls, _events, result, error = await _generate({})
     case("正常路径：6 次调用，没有遗留问题",
-         calls == ["planner", "designer", "reviewer", "progression", "progression", "summary"] and not result.check_notes,
-         (calls, error))
+         calls == ["planner", "designer", "reviewer", "progression", "progression", "summary"] and not result.check_notes
+         and not result.check_notice, (calls, error))
+    first_day = result.weekly_plan[0].days[0]
+    risk = first_day.blocks[1].items[0].risk
+    case("审核写的风险挂在动作上，四周都带着；其余动作没有",
+         risk is not None and risk.level == "中" and risk.action == "配置真实模型后重新生成"
+         and all(item.risk is None for block in (first_day.blocks[0], first_day.blocks[2]) for item in block.items)
+         and all(_risky(result, week) and set(_risky(result, week)) == {first_day.blocks[1].items[0].name}
+                 for week in range(4)),
+         [_risky(result, week) for week in range(4)])
 
     _calls, _events, result, _error = await _generate({("reviewer", 1): _issue("A2"), ("designer", 2): _main_items("快走")})
     names = [step.name for step in result.pipeline]
     case("审核打回 → 课次设计修改 → 复审通过",
          names[:5] == ["方案规划", "课次设计", "安全审核", "课次设计（按审核意见修改）", "安全审核（复审）"]
          and _main_names(result) == ["快走"] and not result.check_notes, names)
+    case("风险以复审的意见为准，挂在修改后的动作上", set(_risky(result)) == {"快走"}, _risky(result))
 
     script = {("designer", n): _main_items("慢跑", "跳绳") for n in (1, 2)} | {("reviewer", n): _issue("A2") for n in (1, 2)}
     _calls, _events, result, _error = await _generate(script)
-    case("复审仍指出同一条目：从计划里去掉并写风险提示，不另挂内容核对提示",
-         _main_names(result) == ["跳绳"] and any(note.item == "已去掉「慢跑」" for note in result.risk_notes)
+    case("复审仍指出同一条目：从计划里去掉并留档，不挂风险、不另给内容核对提示",
+         _main_names(result) == ["跳绳"] and not _risky(result)
          and any("已从「力量与核心」中去掉" in note for note in result.check_notes)
-         and not any(note.item == "内容核对提示" for note in result.risk_notes), result.check_notes)
+         and not result.check_notice, result.check_notes)
 
     _calls, _events, result, _error = await _generate({("reviewer", n): _issue("A2") for n in (1, 2)})
-    case("被指出的是该部分唯一的条目：保留并提示先确认",
-         _main_names(result) == ["慢跑"] and any("需先确认" in note.item for note in result.risk_notes))
+    risk = result.weekly_plan[0].days[0].blocks[1].items[0].risk
+    case("被指出的是该部分唯一的条目：保留，问题写成这个动作的风险提示",
+         _main_names(result) == ["慢跑"] and risk is not None
+         and (risk.reason, risk.action) == ("对膝关节冲击大", "换成低冲击的同类练习"), risk)
 
     _calls, events, result, _error = await _generate({("progression", n): _no_adjustments for n in (1, 2, 3)})
     weeks = result.weekly_plan
@@ -423,7 +460,7 @@ async def check_pipeline() -> None:
     case("骨架第 2 周的参数三次都不合规：该周按「维持」，问题留档，页面给一条内容核对提示",
          calls.count("planner") == 3 and result.weekly_plan[1].progress == "维持"
          and result.weekly_plan[2].progress == "延长时长" and any("已经是训练日" in note for note in result.check_notes)
-         and any(note.item == "内容核对提示" for note in result.risk_notes))
+         and "自动核对" in result.check_notice)
 
     def short(payload: dict[str, Any]) -> dict[str, Any]:
         return {**payload, "weeks": payload["weeks"][:2]}

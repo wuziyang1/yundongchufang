@@ -77,9 +77,12 @@ async def case_prescription(student_id: str) -> None:
                 continue
             names = [f"{i.name}[{i.dosage}]({i.exercise_id})" for b in day.blocks for i in b.items]
             print(f"{tag}     {day.day} {day.theme} {day.total_minutes or 0}分  {' / '.join(names)}")
-    print(f"{tag} 风险提示:")
-    for note in result.risk_notes:
-        print(f"{tag}   [{note.level}] {note.item} -> {note.action}")
+    # 动作清单四周不变，风险提示看第 1 周即可；同名动作只列一次
+    items = [item for day in result.weekly_plan[0].days for block in day.blocks for item in block.items]
+    risky = {item.name: item.risk for item in items if item.risk}
+    print(f"{tag} 动作风险提示（{len(risky)} / {len({item.name for item in items})} 个动作）:")
+    for name, risk in risky.items():
+        print(f"{tag}   [{risk.level}] {name}：{risk.reason} -> {risk.action} {risk.evidence_ids}")
     print(f"{tag} 禁止与限制:")
     for item in result.forbidden_or_limited:
         print(f"{tag}   [{item.restriction}/{item.source}] {item.target} — {item.reason}")

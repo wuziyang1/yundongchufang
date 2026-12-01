@@ -6,7 +6,7 @@
 <title>运动处方报告</title>
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/marked@12.0.2/marked.min.js"></script>
-<link rel="stylesheet" href="/static/report.css?v=20261201j" />
+<link rel="stylesheet" href="/static/report.css?v=20261201k" />
 </head>
 <body>
 <div id="report">
@@ -354,7 +354,7 @@
                           <button type="button"
                                   class="pill" :class="['pill-' + p.cls, { 'pill-unverified': p.unverified }]"
                                   @click="pillClick($event, p)">
-                            {{ p.name }}<i v-if="p.dosage"> · {{ p.dosage }}</i><em v-if="p.unverified">待核实</em>
+                            {{ p.name }}<i v-if="p.dosage"> · {{ p.dosage }}</i><em v-if="p.unverified">待核实</em><b v-if="p.risk" class="pill-risk" :class="'lv-' + riskCls(p.risk.level)" title="这个动作有风险提示，点开查看">!</b>
                           </button>
                           <span v-if="pi < d.pills.length - 1" class="pill-arrow" aria-hidden="true">→</span>
                         </template>
@@ -375,25 +375,13 @@
       <section class="sec">
         <div class="sec-head orange"><i>5</i><h3>注意事项与安全提示</h3></div>
         <div class="sec-body boxed warn-box">
+          <p class="check-notice" v-if="rx.check_notice">{{ rx.check_notice }}</p>
           <div class="warn-grid">
             <div class="wg">
               <h4>一般提示</h4>
               <ol>
                 <li v-for="t in generalTips" :key="t">{{ t }}</li>
               </ol>
-            </div>
-            <div class="wg">
-              <h4>特殊提示（针对个人风险）</h4>
-              <div class="risk" v-for="(r, i) in rx.risk_notes" :key="i">
-                <span class="lv" :class="'lv-' + riskCls(r.level)">{{ r.level }}</span>
-                <strong>{{ r.item }}</strong>
-                <p>{{ r.action }}
-                  <span class="refs inline" v-if="(r.evidence_ids || []).length">
-                    <button type="button" v-for="id in r.evidence_ids" :key="id" :title="refTitle(id)" @click="openRef(id)">{{ id }}</button>
-                  </span>
-                </p>
-              </div>
-              <p class="dt-empty" v-if="!rx.risk_notes.length">未发现需特别提示的个人风险。</p>
             </div>
             <div class="wg">
               <h4>运动禁忌</h4>
@@ -438,6 +426,16 @@
     </div>
     <div class="mp-dose" v-if="pop.pill.dosage"><span>处方剂量</span>{{ pop.pill.dosage }}</div>
     <div class="mp-note" v-if="pop.pill.notes"><span>当日备注</span>{{ pop.pill.notes }}</div>
+    <!-- 风险提示：安全审核认为这名学生做这个动作有风险时才有，没有风险的动作不显示 -->
+    <div class="mp-risk" v-if="pop.pill.risk">
+      <h5><span class="lv" :class="'lv-' + riskCls(pop.pill.risk.level)">{{ pop.pill.risk.level }}</span>风险提示</h5>
+      <p v-if="pop.pill.risk.reason">{{ pop.pill.risk.reason }}</p>
+      <p v-if="pop.pill.risk.action">{{ pop.pill.risk.action }}
+        <span class="refs inline" v-if="(pop.pill.risk.evidence_ids || []).length">
+          <button type="button" v-for="id in pop.pill.risk.evidence_ids" :key="id" :title="refTitle(id)" @click="openRef(id)">{{ id }}</button>
+        </span>
+      </p>
+    </div>
     <div class="mp-note" v-if="popDetail.dosage_hint"><span>{{ popDetail.source ? '原书用量' : '参考用量' }}</span>{{ popDetail.dosage_hint }}</div>
     <div class="mp-note" v-if="popDetail.equipment"><span>器材</span>{{ popDetail.equipment }}</div>
     <div class="mp-sec" v-for="sec in popDetail.sections" :key="sec.label">
@@ -525,6 +523,6 @@
 <script src="/static/sse.js?v=20261118"></script>
 <script src="/static/ai-panel.js?v=20261118"></script>
 <script src="/static/intake-form.js?v=20261201b"></script>
-<script src="/static/report.js?v=20261201j"></script>
+<script src="/static/report.js?v=20261201k"></script>
 </body>
 </html>

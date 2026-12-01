@@ -439,6 +439,15 @@ button.pill:hover { filter: brightness(.96); }
   margin-left: 6px; padding: 0 5px; border-radius: 3px;
   background: var(--red-soft); color: var(--red);
 }
+/* 有风险提示的动作：标签末尾一个圆点标记，颜色 = 风险等级；内容点开卡片看 */
+.pill-risk {
+  display: inline-block; width: 15px; height: 15px; margin-left: 6px;
+  border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700;
+  line-height: 15px; text-align: center; vertical-align: 1px;
+}
+.lv-high { background: var(--red); }
+.lv-mid { background: var(--orange); }
+.lv-low { background: var(--green); }
 
 /* 动作详情弹层：fixed 定位，避免被表格滚动容器裁剪 */
 .move-pop {
@@ -465,6 +474,17 @@ button.pill:hover { filter: brightness(.96); }
   display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 3px;
   font-size: var(--fs-xs); background: var(--blue-soft); color: var(--blue);
 }
+/* 这名学生做这个动作的风险提示：安全审核写了才出现 */
+.mp-risk {
+  margin-top: 9px; padding: 7px 9px;
+  border-left: 3px solid var(--orange); border-radius: 4px; background: var(--orange-soft);
+}
+.mp-risk h5 { margin: 0 0 3px; font-size: var(--fs-xs); color: var(--orange); }
+.mp-risk .lv {
+  display: inline-block; margin-right: 5px; padding: 0 6px; border-radius: 3px;
+  color: #fff; font-weight: 600;
+}
+.mp-risk p { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.6; }
 .mp-sec { margin-top: 9px; }
 .mp-sec h5 { margin: 0 0 3px; font-size: var(--fs-xs); color: var(--green); }
 .mp-sec.err h5 { color: var(--red); }
@@ -505,9 +525,15 @@ button.pill:hover { filter: brightness(.96); }
 }
 
 /* ---------- 5 注意事项 ----------
-   四组提示的条数由数据决定、长短悬殊，用多栏流式排版：
+   三组提示的条数由数据决定、长短悬殊，用多栏流式排版：
    内容像报纸一样依次填满各栏，单条提示不跨栏断开，
    避免「一栏特别长、其余栏下方大片空白」。 */
+/* 有安排没能通过自动核对时的一句提示 */
+.check-notice {
+  margin: 0 0 12px; padding: 7px 12px;
+  border-left: 3px solid var(--orange); border-radius: 4px;
+  background: var(--orange-soft); color: var(--ink-2); font-size: var(--fs-md);
+}
 .warn-grid { column-count: 3; column-gap: 22px; }
 .wg { break-inside: auto; margin-bottom: 4px; }
 .wg h4 {
@@ -517,17 +543,6 @@ button.pill:hover { filter: brightness(.96); }
 }
 .wg ol, .wg ul { margin: 0 0 12px; padding-left: 18px; }
 .wg li { font-size: var(--fs-md); color: var(--ink-2); margin-bottom: 5px; break-inside: avoid; }
-
-.risk { margin-bottom: 9px; break-inside: avoid; }
-.risk .lv {
-  display: inline-block; padding: 1px 7px; border-radius: 4px;
-  font-size: var(--fs-xs); color: #fff; margin-right: 5px;
-}
-.lv-high { background: var(--red); }
-.lv-mid { background: var(--orange); }
-.lv-low { background: var(--green); }
-.risk strong { font-size: var(--fs-md); }
-.risk p { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--ink-3); }
 
 .forbid { display: flex; gap: 7px; margin-bottom: 9px; break-inside: avoid; }
 .forbid .fb {
@@ -857,9 +872,9 @@ button.pill:hover { filter: brightness(.96); }
     --fs-lg: 15px;
   }
 
-  /* 界面元素不进 PDF：工具条、进度条、表单、AI 抽屉、弹层 */
+  /* 界面元素不进 PDF：工具条、进度条、表单、AI 抽屉、弹层，以及动作标签上指向弹层的风险标记 */
   .toolbar, .gen-bar, .gen-alert, .form-panel,
-  .ai-drawer, .move-pop, .ev-mask, .sched-tabs { display: none !important; }
+  .ai-drawer, .move-pop, .ev-mask, .sched-tabs, .pill-risk { display: none !important; }
 
   /* 徽标、标签、色块保留底色（浏览器默认不打印背景色） */
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -885,5 +900,5 @@ button.pill:hover { filter: brightness(.96); }
   /* 分页：区块标题不与内容分离，卡片不被拦腰截断 */
   .sec-head, .sub-title, .sched-banner { break-after: avoid; }
   .plan-card, .dim-card, .focus-card, .fit-item,
-  .wg, .risk, .forbid, .ov-block, .rpt-bottom { break-inside: avoid; }
+  .wg, .forbid, .ov-block, .rpt-bottom { break-inside: avoid; }
 }

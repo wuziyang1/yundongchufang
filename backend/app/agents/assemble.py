@@ -7,7 +7,7 @@
   知识库指纹，全部由代码回填；
 - 最后过一遍总闸（rules.validate_payload）。各步没能修好的问题、总闸发现的问题、代码已经
   处理掉的问题（去掉的条目、改为维持的周）都记入 check_notes 留档；前两类还在页面上给一条
-  面向家长的提示。
+  面向家长的提示（check_notice）。
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import copy
 from typing import Any
 
 from app.agents import rules
-from app.schemas.prescription import PrescriptionResult, RiskNote
+from app.schemas.prescription import PrescriptionResult
 from app.schemas.record import HealthRecord
 from app.services.common import current_versions, now_iso
 from app.services.kb.context import KnowledgeContext
@@ -25,6 +25,8 @@ DISCLAIMER = (
     "本运动处方由 AI 生成，仅供参考，不作为医疗诊断依据。"
     "执行中出现不适请立即停止并咨询专业人员。"
 )
+# 有问题没能通过自动核对时，页面上给学生与家长的一句提示（问题原文在 check_notes 里）
+CHECK_NOTICE = "个别安排没有通过系统的自动核对，执行前请体育教师或专业人员确认。"
 
 
 def weekly_plan(
@@ -134,7 +136,7 @@ def build(
     notes: list[str],
     handled: list[str],
 ) -> PrescriptionResult:
-    """payload 含 goals、fitt_vp、weekly_plan、intensity_control、risk_notes、forbidden_or_limited。
+    """payload 含 goals、fitt_vp、weekly_plan、intensity_control、forbidden_or_limited。
 
     notes 是各步试完仍没修好的问题，handled 是代码已经处理掉的问题。
     """
@@ -153,9 +155,6 @@ def build(
         else:
             details.append(exercise.detail())
 
-    unverified = list(
-        dict.fromkeys(item["name"] for _where, item in rules.plan_items(payload) if item.get("verified") is False)
-    )
     unresolved = list(dict.fromkeys([*notes, *rules.validate_payload(payload, context=context, age=age)]))
 
     payload.update(_knowledge_fields(payload, context))
@@ -169,27 +168,8 @@ def build(
             "unknown_exercise_ids": unknown,
             "pipeline": trace,
             "check_notes": [*handled, *unresolved],
+            "check_notice": CHECK_NOTICE if unresolved else "",
             "disclaimer": DISCLAIMER,
         }
     )
-    result = PrescriptionResult.model_validate(payload)
-
-    if unverified:
-        result.risk_notes.append(
-            RiskNote(
-                level="低",
-                item="常规活动安排",
-                reason="以下常规活动按通用运动常识安排：" + "、".join(unverified),
-                action="执行时按自身感受调整强度，出现不适降低强度或停止",
-            )
-        )
-    if unresolved:
-        result.risk_notes.append(
-            RiskNote(
-                level="低",
-                item="内容核对提示",
-                reason="个别安排没有通过系统的自动核对",
-                action="执行前请体育教师或专业人员确认",
-            )
-        )
-    return result
+    return PrescriptionResult.model_validate(payload)

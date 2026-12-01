@@ -34,6 +34,17 @@ class FittVp(BaseModel):
     progression: FittItem = Field(default_factory=FittItem)
 
 
+class ItemRisk(BaseModel):
+    """这名学生做某个动作时要特别留意的风险，由安全审核写在这个动作名下；没有风险的动作没有这一项。"""
+
+    model_config = ConfigDict(extra="allow")
+
+    level: str = ""  # 高 / 中 / 低
+    reason: str = ""
+    action: str = ""
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
 class PlanItem(BaseModel):
     """某一天安排里的一个条目：目录动作（exercise_id 来自知识库动作条目）或常规活动（exercise_id 为空）。"""
 
@@ -46,6 +57,7 @@ class PlanItem(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list)
     # 由代码填写。常规活动的名称没有出现在任何一条摘录里时为 False，前端标注「待核实」
     verified: bool = True
+    risk: ItemRisk | None = None
 
 
 class PlanBlock(BaseModel):
@@ -147,16 +159,6 @@ class IntensityControl(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list)
 
 
-class RiskNote(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
-    level: str = ""
-    item: str = ""
-    reason: str = ""
-    action: str = ""
-    evidence_ids: list[str] = Field(default_factory=list)
-
-
 class Restriction(BaseModel):
     model_config = ConfigDict(extra="allow")
 
@@ -220,7 +222,6 @@ class PrescriptionResult(BaseModel):
     weekly_plan: list[WeekPlan] = Field(default_factory=list)
     exercise_details: list[ExerciseDetail] = Field(default_factory=list)
     intensity_control: IntensityControl = Field(default_factory=IntensityControl)
-    risk_notes: list[RiskNote] = Field(default_factory=list)
     forbidden_or_limited: list[Restriction] = Field(default_factory=list)
     unknown_exercise_ids: list[str] = Field(default_factory=list)
     # 以下由代码填写：依据链路
@@ -231,4 +232,6 @@ class PrescriptionResult(BaseModel):
     # 生成过程留档：各 agent 的运行记录，以及没有通过自动核对的问题（供审核人查看，页面不展示原文）
     pipeline: list[AgentTrace] = Field(default_factory=list)
     check_notes: list[str] = Field(default_factory=list)
+    # check_notes 里有没修好的问题时，页面上给学生与家长的一句提示；没有则为空串
+    check_notice: str = ""
     disclaimer: str = ""

@@ -129,8 +129,8 @@ const EMPTY_RX = {
     target_hr_zone: { lower: null, upper: null, formula_note: '' },
     rpe_range: '', rpe_scale: '', talk_test: '', stop_signals: [], evidence_ids: [],
   },
-  risk_notes: [],
   forbidden_or_limited: [],
+  check_notice: '',
   // 依据链路：国标评分（S 条目）、知识库摘录（E 条目）、生成时的知识库状态
   assessment: [],
   evidence: [],
@@ -329,6 +329,8 @@ createApp({
                 refs: it.evidence_ids || [],
                 // 常规活动的名称没有在知识库摘录里找到：后端标记为待核实
                 unverified: it.verified === false,
+                // 这名学生做这个动作的风险提示；没有风险的动作没有这一项
+                risk: it.risk || null,
               });
             });
           });
@@ -544,14 +546,8 @@ createApp({
     },
 
     applyResult(rx) {
-      // 展示前清洗：剔除「知识库暂无针对性资料」一类的内部字样；
-      // 旧留档里只剩这类字样的风险条目（自动校验提示）没有可读内容，不再展示
+      // 展示前清洗：剔除「知识库暂无针对性资料」一类的内部字样
       rx = sanitizePrescription(rx);
-      if (Array.isArray(rx.risk_notes)) {
-        rx.risk_notes = rx.risk_notes.filter((r) => (
-          r.item !== '自动校验提示' && ((r.reason || '').trim() || (r.action || '').trim())
-        ));
-      }
       // 旧版留档没有依据链路字段：用空骨架补齐，模板不必逐处判空
       this.rx = { ...clone(EMPTY_RX), ...rx };
       // 动作详情只取这份处方自带的（后端从知识库动作条目回填），不再另拉动作库

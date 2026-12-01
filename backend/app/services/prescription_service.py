@@ -5,7 +5,7 @@
     [代码] 运动前健康筛查 → 知识库检索
     ① 方案规划   目标、需要避开的内容、训练单元、4 周骨架
     ② 课次设计   每个训练单元的动作与起步剂量
-    ③ 安全审核   对照动作的完整说明逐条核对；必须修改的打回 ② 一次并复审
+    ③ 安全审核   对照动作的完整说明逐条核对，给有风险的动作写风险提示；必须修改的打回 ② 一次并复审
     ④ 周进阶     第 2—4 周逐周推进：维持、加训练日由代码沿用已有内容，其余由模型出剂量补丁
     ⑤ 处方总述   FITT-VP 六项与强度监测
     [代码] 展开成每日课表、回填依据链路、过总闸
@@ -76,31 +76,28 @@ def _retrieval_summary(context: KnowledgeContext) -> str:
     )
 
 
-def _settle_issues(units: list[dict[str, Any]], issues: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
-    """打回修改之后仍被安全审核指出的条目：能去掉的从计划里去掉，返回（风险提示, 留档说明）。
+def _settle_issues(units: list[dict[str, Any]], issues: list[dict[str, Any]]) -> list[str]:
+    """打回修改之后仍被安全审核指出的条目：能去掉的从计划里去掉，返回留档说明。
 
-    所在的那一部分只有它一个条目时去不掉，留在计划里并提示先确认。
+    所在的那一部分只有它一个条目时去不掉，留在计划里，把问题写成这个条目的风险提示。
     """
     refs = rules.item_refs(units)
-    risk_notes: list[dict[str, Any]] = []
     notes: list[str] = []
     for issue in issues:
         unit, item = refs[issue["ref"]]
         block = next(block for block in unit["blocks"] if any(entry is item for entry in block["items"]))
         if len(block["items"]) > 1:
             block["items"] = [entry for entry in block["items"] if entry is not item]
-            risk_notes.append(
-                {"level": "中", "item": f"已去掉「{item['name']}」", "reason": issue["problem"],
-                 "action": "这个练习不适合当前情况，已从计划中去掉，其余内容照常进行", "evidence_ids": []}
-            )
             notes.append(f"安全审核指出「{item['name']}」不合适（{issue['problem']}），修改后仍未解决，已从「{unit['theme']}」中去掉")
         else:
-            risk_notes.append(
-                {"level": "中", "item": f"「{item['name']}」需先确认", "reason": issue["problem"],
-                 "action": issue["suggestion"] or "执行前请体育教师确认是否适合，或换成同类的其他练习", "evidence_ids": []}
-            )
+            item["risk"] = {
+                "level": "中",
+                "reason": issue["problem"],
+                "action": issue["suggestion"] or "执行前请体育教师确认是否适合，或换成同类的其他练习",
+                "evidence_ids": [],
+            }
             notes.append(f"安全审核指出「{item['name']}」不合适（{issue['problem']}），修改后仍未解决；它是该部分唯一的条目，未去掉")
-    return risk_notes, notes
+    return notes
 
 
 async def stream_prescription(
@@ -194,7 +191,7 @@ async def stream_prescription(
                 context=context, revised=revised,
             ),
             check=partial(reviewer.check, units=units, valid_ids=review_ids),
-            mock=partial(reviewer.mock, plan["cautions"], context),
+            mock=partial(reviewer.mock, units, plan["cautions"], context),
             budget=budget,
             label="复审" if revised else "",
         )
@@ -209,7 +206,6 @@ async def stream_prescription(
     review = run.payload
     review_problems = run.problems
 
-    extra_risks: list[dict[str, Any]] = []
     if review["issues"]:
         refs = rules.item_refs(contents)
         raised = [f"「{refs[issue['ref']][1]['name']}」：{issue['problem']}" for issue in review["issues"]]
@@ -237,9 +233,10 @@ async def stream_prescription(
                 return
             review = run.payload
             review_problems = run.problems
-        # 修改没有成功时 review 仍是第一轮的意见：其中的条目同样按「仍未解决」处理
-        extra_risks, settled = _settle_issues(contents, review["issues"])
-        handled += settled
+    # review 对应的就是当前这份 contents（修改没有成功时两者都还是第一轮的）。
+    # 先把各动作的风险挂到条目上，再处理仍被指出的条目：条目代号按位置编号，去掉条目后就对不上了
+    reviewer.attach_risks(contents, review["item_risks"])
+    handled += _settle_issues(contents, review["issues"])
     notes += design_problems + review_problems
 
     removed = designer.remove_off_list(contents, context)
@@ -321,7 +318,6 @@ async def stream_prescription(
         "fitt_vp": run.payload["fitt_vp"],
         "weekly_plan": assemble.weekly_plan(week_frames, week_units),
         "intensity_control": run.payload["intensity_control"],
-        "risk_notes": [*review["risk_notes"], *extra_risks],
         "forbidden_or_limited": review["forbidden_or_limited"],
     }
     try:

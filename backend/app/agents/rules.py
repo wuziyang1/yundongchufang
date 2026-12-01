@@ -279,9 +279,8 @@ def citing_elements(payload: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]
         elements.append((f"{week_label(week)}安排", week))
     for where, item in plan_items(payload):
         elements.append((f"{where}·{item.get('name', '')}", item))
-    for note in payload.get("risk_notes") or []:
-        if isinstance(note, dict):
-            elements.append((f"风险提示：{note.get('item', '')}", note))
+        if isinstance(item.get("risk"), dict):
+            elements.append((f"{where}·{item.get('name', '')}的风险提示", item["risk"]))
     for item in payload.get("forbidden_or_limited") or []:
         if isinstance(item, dict):
             elements.append((f"运动禁忌：{item.get('target', '')}", item))
