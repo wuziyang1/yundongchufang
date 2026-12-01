@@ -445,6 +445,15 @@ def _extract_tables(page: pymupdf.Page, words: list[tuple]) -> list[_Table]:
         if not cells or filled / len(cells) < _MIN_TABLE_FILL:
             continue
         rows = _fill_merged_cells(geometry, raw, table.col_count)
+        # 带边框的文本框（教材的「深度了解」「扩展阅读」框）：首行是图标加框名标题，
+        # 之后每行只有一个跨列合并单元格装着一整段文字；照表格展开会把这段文字按表头复制好几遍。
+        # 除首行外每行都至多一个非空单元格的不是表格：首行非空单元格并成标签，正文各段接成唯一内容行
+        body = [row for row in raw[1:] if any(row)]
+        if body and any(raw[0]) and all(sum(bool(cell) for cell in row) <= 1 for row in body):
+            label = " ".join(cell for cell in raw[0] if cell)
+            text = "\n".join(next(cell for cell in row if cell) for row in body)
+            tables.append(_Table(pymupdf.Rect(table.bbox), [[label], [text]]))
+            continue
         tables.append(_Table(pymupdf.Rect(table.bbox), _unfold_repeated_columns(rows)))
     return tables
 
