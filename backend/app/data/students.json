@@ -1,7 +1,7 @@
 {
   "version": "v1.0.0",
-  "updated_at": "2026-11-09",
-  "schema_note": "physical_exam 与 fitness_test 沿用体检结果表、体质结果表原字段名与字符串格式，便于对接真实系统；health_profile 为处方生成所需的健康扩展层。",
+  "updated_at": "2026-12-01",
+  "schema_note": "physical_exam 与 fitness_test 沿用体检结果表、体质结果表原字段名与字符串格式，便于对接真实系统；health_profile 为处方生成所需的健康扩展层。health_screening 为运动前健康筛查六项，取值「没有」「有」「不清楚」；goals_and_activity 为训练目标与已有运动；training_environment 为训练环境与时间。",
   "students": [
     {
       "student_id": "BJ2025090314",
@@ -64,6 +64,38 @@
           "resting_heart_rate": "",
           "blood_pressure": ""
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "上肢力量",
+          "心肺耐力"
+        ],
+        "pe_classes_per_week": "3",
+        "extracurricular": "篮球1次×40分钟",
+        "strength_experience": "从未规律参加",
+        "likes": "篮球"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内",
+          "学校"
+        ],
+        "space": "中等",
+        "equipment": [
+          "瑜伽垫",
+          "球"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "4",
+        "available_time": "周二学校30分钟；周六家庭30分钟"
       }
     },
     {
@@ -117,6 +149,38 @@
           "resting_heart_rate": "78",
           "blood_pressure": "105/68"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "心肺耐力",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "2",
+        "extracurricular": "暂无",
+        "strength_experience": "从未规律参加",
+        "likes": "羽毛球"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内",
+          "户外"
+        ],
+        "space": "较小",
+        "equipment": [
+          "瑜伽垫",
+          "跳绳"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "8",
+        "available_time": "周三、周六各30分钟"
       }
     },
     {
@@ -168,6 +232,38 @@
           "resting_heart_rate": "82",
           "blood_pressure": "100/62"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "协调能力",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "4",
+        "extracurricular": "足球2次×60分钟",
+        "strength_experience": "从未规律参加",
+        "likes": "足球"
+      },
+      "training_environment": {
+        "scenes": [
+          "学校",
+          "户外"
+        ],
+        "space": "中等",
+        "equipment": [
+          "球",
+          "跳绳"
+        ],
+        "supervision": "体育教师",
+        "weeks": "4",
+        "available_time": "周一、周四学校各30分钟；周日户外30分钟"
       }
     },
     {
@@ -221,6 +317,37 @@
           "resting_heart_rate": "74",
           "blood_pressure": "108/70"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "有",
+        "injury_pain_concussion": "有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "柔韧",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "3",
+        "extracurricular": "暂无",
+        "strength_experience": "从未规律参加",
+        "likes": "瑜伽、游泳"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内"
+        ],
+        "space": "较小",
+        "equipment": [
+          "瑜伽垫",
+          "弹力带"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "8",
+        "available_time": "周二、周四、周六各20分钟"
       }
     },
     {
@@ -280,6 +407,39 @@
           "resting_heart_rate": "66",
           "blood_pressure": "118/74"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "上肢力量",
+          "柔韧"
+        ],
+        "pe_classes_per_week": "2",
+        "extracurricular": "篮球2次×60分钟",
+        "strength_experience": "偶尔",
+        "likes": "篮球"
+      },
+      "training_environment": {
+        "scenes": [
+          "学校",
+          "专业场馆"
+        ],
+        "space": "中等",
+        "equipment": [
+          "瑜伽垫",
+          "弹力带",
+          "单杠"
+        ],
+        "supervision": "专业教练",
+        "weeks": "6",
+        "available_time": "周二、周五场馆各45分钟"
       }
     },
     {
@@ -331,6 +491,38 @@
           "resting_heart_rate": "88",
           "blood_pressure": "95/60"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "协调能力",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "4",
+        "extracurricular": "舞蹈1次×60分钟",
+        "strength_experience": "从未规律参加",
+        "likes": "舞蹈、跳绳"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内",
+          "学校"
+        ],
+        "space": "较小",
+        "equipment": [
+          "瑜伽垫",
+          "跳绳"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "4",
+        "available_time": "周三、周日家庭各20分钟"
       }
     },
     {
@@ -384,6 +576,37 @@
           "resting_heart_rate": "86",
           "blood_pressure": "122/78"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "心肺耐力",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "3",
+        "extracurricular": "暂无",
+        "strength_experience": "从未规律参加",
+        "likes": "游泳"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内",
+          "户外"
+        ],
+        "space": "中等",
+        "equipment": [
+          "瑜伽垫"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "8",
+        "available_time": "周二、周四、周六各30分钟"
       }
     },
     {
@@ -438,6 +661,36 @@
           "resting_heart_rate": "80",
           "blood_pressure": "110/72"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "柔韧",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "2",
+        "extracurricular": "暂无",
+        "strength_experience": "从未规律参加",
+        "likes": "瑜伽"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内"
+        ],
+        "space": "较小",
+        "equipment": [
+          "瑜伽垫"
+        ],
+        "supervision": "无人",
+        "weeks": "4",
+        "available_time": "周三、周日晚各20分钟"
       }
     },
     {
@@ -489,6 +742,38 @@
           "resting_heart_rate": "80",
           "blood_pressure": "98/60"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "上肢力量",
+          "协调能力"
+        ],
+        "pe_classes_per_week": "3",
+        "extracurricular": "乒乓球1次×60分钟",
+        "strength_experience": "从未规律参加",
+        "likes": "乒乓球"
+      },
+      "training_environment": {
+        "scenes": [
+          "学校",
+          "家庭室内"
+        ],
+        "space": "中等",
+        "equipment": [
+          "瑜伽垫",
+          "球"
+        ],
+        "supervision": "体育教师",
+        "weeks": "6",
+        "available_time": "周二学校30分钟；周六家庭30分钟"
       }
     },
     {
@@ -550,6 +835,37 @@
           "resting_heart_rate": "76",
           "blood_pressure": "104/66"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "有",
+        "injury_pain_concussion": "有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "柔韧",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "3",
+        "extracurricular": "暂无",
+        "strength_experience": "从未规律参加",
+        "likes": "游泳"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内"
+        ],
+        "space": "中等",
+        "equipment": [
+          "瑜伽垫",
+          "弹力带"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "8",
+        "available_time": "周二、周六各25分钟"
       }
     },
     {
@@ -609,6 +925,41 @@
           "resting_heart_rate": "58",
           "blood_pressure": "115/70"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "柔韧",
+          "协调能力"
+        ],
+        "pe_classes_per_week": "3",
+        "extracurricular": "田径队训练3次×90分钟",
+        "strength_experience": "经常",
+        "likes": "田径、足球"
+      },
+      "training_environment": {
+        "scenes": [
+          "学校",
+          "专业场馆",
+          "户外"
+        ],
+        "space": "较大",
+        "equipment": [
+          "瑜伽垫",
+          "弹力带",
+          "跳绳",
+          "单杠"
+        ],
+        "supervision": "专业教练",
+        "weeks": "8",
+        "available_time": "周六场馆60分钟"
       }
     },
     {
@@ -660,6 +1011,37 @@
           "resting_heart_rate": "85",
           "blood_pressure": "96/62"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "柔韧",
+          "协调能力"
+        ],
+        "pe_classes_per_week": "4",
+        "extracurricular": "暂无",
+        "strength_experience": "从未规律参加",
+        "likes": "跳绳"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内",
+          "户外"
+        ],
+        "space": "中等",
+        "equipment": [
+          "跳绳"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "4",
+        "available_time": "周二、周四、周日各20分钟"
       }
     },
     {
@@ -716,6 +1098,37 @@
           "resting_heart_rate": "92",
           "blood_pressure": "145/92"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "不清楚",
+        "medical_restrictions": "有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "心肺耐力",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "3",
+        "extracurricular": "暂无",
+        "strength_experience": "从未规律参加",
+        "likes": "游泳、骑行"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内",
+          "户外"
+        ],
+        "space": "较小",
+        "equipment": [
+          "瑜伽垫"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "8",
+        "available_time": "周二、周四、周六各20分钟"
       }
     },
     {
@@ -774,6 +1187,37 @@
           "resting_heart_rate": "88",
           "blood_pressure": "100/62"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "心肺耐力",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "2",
+        "extracurricular": "暂无",
+        "strength_experience": "从未规律参加",
+        "likes": "羽毛球"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内",
+          "学校"
+        ],
+        "space": "较小",
+        "equipment": [
+          "瑜伽垫"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "6",
+        "available_time": "周三、周六各20分钟"
       }
     },
     {
@@ -825,6 +1269,33 @@
           "resting_heart_rate": "",
           "blood_pressure": ""
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "不清楚",
+        "medical_restrictions": "不清楚",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "不清楚",
+        "extracurricular": "暂无信息",
+        "strength_experience": "从未规律参加",
+        "likes": ""
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内"
+        ],
+        "space": "较小",
+        "equipment": [],
+        "supervision": "家长陪同",
+        "weeks": "4",
+        "available_time": ""
       }
     },
     {
@@ -876,6 +1347,38 @@
           "resting_heart_rate": "84",
           "blood_pressure": "100/64"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "心肺耐力",
+          "协调能力"
+        ],
+        "pe_classes_per_week": "4",
+        "extracurricular": "游泳1次×60分钟",
+        "strength_experience": "从未规律参加",
+        "likes": "游泳、足球"
+      },
+      "training_environment": {
+        "scenes": [
+          "学校",
+          "户外"
+        ],
+        "space": "较大",
+        "equipment": [
+          "球",
+          "跳绳"
+        ],
+        "supervision": "体育教师",
+        "weeks": "4",
+        "available_time": "周一、周三学校各30分钟"
       }
     },
     {
@@ -932,6 +1435,38 @@
           "resting_heart_rate": "70",
           "blood_pressure": "112/70"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "心肺耐力",
+          "柔韧"
+        ],
+        "pe_classes_per_week": "2",
+        "extracurricular": "慢跑2次×30分钟",
+        "strength_experience": "偶尔",
+        "likes": "慢跑、瑜伽"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内",
+          "户外"
+        ],
+        "space": "中等",
+        "equipment": [
+          "瑜伽垫",
+          "弹力带"
+        ],
+        "supervision": "无人",
+        "weeks": "6",
+        "available_time": "周二、周四、周日各30分钟"
       }
     },
     {
@@ -983,6 +1518,39 @@
           "resting_heart_rate": "62",
           "blood_pressure": "110/68"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "上肢力量",
+          "协调能力"
+        ],
+        "pe_classes_per_week": "3",
+        "extracurricular": "校篮球队训练3次×90分钟",
+        "strength_experience": "经常",
+        "likes": "篮球"
+      },
+      "training_environment": {
+        "scenes": [
+          "学校",
+          "户外"
+        ],
+        "space": "较大",
+        "equipment": [
+          "球",
+          "跳绳",
+          "单杠"
+        ],
+        "supervision": "体育教师",
+        "weeks": "6",
+        "available_time": "周二、周四学校各40分钟"
       }
     },
     {
@@ -1036,6 +1604,38 @@
           "resting_heart_rate": "88",
           "blood_pressure": "108/68"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "没有",
+        "family_cardiac_history": "没有",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "心肺耐力",
+          "运动习惯"
+        ],
+        "pe_classes_per_week": "3",
+        "extracurricular": "暂无",
+        "strength_experience": "从未规律参加",
+        "likes": "舞蹈"
+      },
+      "training_environment": {
+        "scenes": [
+          "家庭室内",
+          "户外"
+        ],
+        "space": "中等",
+        "equipment": [
+          "瑜伽垫",
+          "跳绳"
+        ],
+        "supervision": "家长陪同",
+        "weeks": "8",
+        "available_time": "周二、周四、周六各25分钟"
       }
     },
     {
@@ -1090,6 +1690,38 @@
           "resting_heart_rate": "74",
           "blood_pressure": "126/80"
         }
+      },
+      "health_screening": {
+        "acute_warning": "没有",
+        "exercise_cardiac_symptoms": "有",
+        "family_cardiac_history": "不清楚",
+        "medical_restrictions": "没有",
+        "injury_pain_concussion": "没有",
+        "current_illness": "没有"
+      },
+      "goals_and_activity": {
+        "goals": [
+          "心肺耐力",
+          "上肢力量"
+        ],
+        "pe_classes_per_week": "2",
+        "extracurricular": "足球2次×60分钟",
+        "strength_experience": "偶尔",
+        "likes": "足球"
+      },
+      "training_environment": {
+        "scenes": [
+          "学校",
+          "户外"
+        ],
+        "space": "中等",
+        "equipment": [
+          "球",
+          "单杠"
+        ],
+        "supervision": "体育教师",
+        "weeks": "4",
+        "available_time": "周二、周五学校各30分钟"
       }
     }
   ]

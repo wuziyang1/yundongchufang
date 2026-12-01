@@ -6,7 +6,7 @@
 <title>健康档案理解</title>
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/marked@12.0.2/marked.min.js"></script>
-<link rel="stylesheet" href="/static/report.css?v=20261125b" />
+<link rel="stylesheet" href="/static/report.css?v=20261201a" />
 <link rel="stylesheet" href="/static/profile.css?v=20261123" />
 </head>
 <body>
@@ -60,7 +60,7 @@
   <div class="form-panel" v-if="showForm">
     <div class="fp-head">
       <h3>自行录入健康档案</h3>
-      <p>带 * 为必填，其余可留空；多个条目之间用逗号、顿号或分号分隔。提交后档案会保存为一份新的 JSON，并立即生成档案理解报告。</p>
+      <p>带 * 为必填，其余可留空。提交后档案会保存为一份新的 JSON，并立即生成档案理解报告。</p>
     </div>
 
     <div class="fp-sec">
@@ -95,13 +95,72 @@
     </div>
 
     <div class="fp-sec">
-      <h4>健康状况（选填）</h4>
+      <h4>运动前健康筛查</h4>
+      <p class="fp-note">请与监护人共同完成。「不清楚」与「没有」不是一回事，不了解的请选「不清楚」。</p>
       <div class="fp-grid">
-        <label class="w2">慢性疾病<input v-model.trim="form.chronic" placeholder="哮喘（轻度）、过敏性鼻炎" /></label>
-        <label class="w2">正在用药<input v-model.trim="form.medications" placeholder="沙丁胺醇气雾剂（按需）" /></label>
-        <label class="w2">伤病史<input v-model.trim="form.injuries" placeholder="右踝韧带扭伤（2025-04，已恢复）" /></label>
-        <label class="w2">近期症状<input v-model.trim="form.symptoms" placeholder="运动后膝盖疼痛" /></label>
-        <label>血压（mmHg）<input v-model.trim="form.blood_pressure" placeholder="110/70" /></label>
+        <label class="w2" v-for="(q, i) in intake.questions" :key="q.key">{{ i + 1 }}. {{ q.text }}
+          <select v-model="form.screening[q.key]" :class="{ flagged: form.screening[q.key] !== '没有' }">
+            <option v-for="a in intake.answers" :key="a">{{ a }}</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="fp-sec">
+      <h4>目标和已有运动</h4>
+      <div class="fp-grid">
+        <div class="fp-field w4">
+          <span>本周期最想改善什么？（最多 {{ intake.maxGoals }} 项）</span>
+          <div class="fp-chips">
+            <label v-for="g in intake.goals" :key="g"
+                   :class="{ on: form.goals.includes(g), off: goalsFull && !form.goals.includes(g) }">
+              <input type="checkbox" :value="g" v-model="form.goals"
+                     :disabled="goalsFull && !form.goals.includes(g)" />{{ g }}
+            </label>
+          </div>
+        </div>
+        <label>一周已有几节体育课？
+          <select v-model="form.pe_classes"><option v-for="n in intake.peClasses" :key="n">{{ n }}</option></select>
+        </label>
+        <label>课外已参加的运动<input v-model.trim="form.extracurricular" placeholder="不知道可填暂无信息" /></label>
+        <label>力量训练经历
+          <select v-model="form.strength_experience"><option v-for="s in intake.strength" :key="s">{{ s }}</option></select>
+        </label>
+        <label>孩子喜欢的运动<input v-model.trim="form.likes" placeholder="篮球、舞蹈、跳绳等" /></label>
+      </div>
+    </div>
+
+    <div class="fp-sec">
+      <h4>训练环境与时间</h4>
+      <div class="fp-grid">
+        <div class="fp-field w2">
+          <span>常用锻炼场景</span>
+          <div class="fp-chips">
+            <label v-for="s in intake.scenes" :key="s" :class="{ on: form.scenes.includes(s) }">
+              <input type="checkbox" :value="s" v-model="form.scenes" />{{ s }}
+            </label>
+          </div>
+        </div>
+        <label>家庭活动空间
+          <select v-model="form.space">
+            <option v-for="s in intake.spaces" :key="s.value" :value="s.value">{{ s.text }}</option>
+          </select>
+        </label>
+        <label>训练时谁陪同？
+          <select v-model="form.supervision"><option v-for="s in intake.supervision" :key="s">{{ s }}</option></select>
+        </label>
+        <div class="fp-field w2">
+          <span>可用器材</span>
+          <div class="fp-chips">
+            <label v-for="e in intake.equipment" :key="e" :class="{ on: form.equipment.includes(e) }">
+              <input type="checkbox" :value="e" v-model="form.equipment" />{{ e }}
+            </label>
+          </div>
+        </div>
+        <label class="w2">预计可训练时间<input v-model.trim="form.available_time" placeholder="周二学校30分钟；周六家庭30分钟" /></label>
+        <label>计划训练周期
+          <select v-model="form.weeks"><option v-for="w in intake.weeks" :key="w" :value="w">{{ w }} 周</option></select>
+        </label>
       </div>
     </div>
 
@@ -277,6 +336,7 @@
 
 <script src="/static/sse.js?v=20261118"></script>
 <script src="/static/ai-panel.js?v=20261118"></script>
-<script src="/static/profile.js?v=20261125a"></script>
+<script src="/static/intake-form.js?v=20261201a"></script>
+<script src="/static/profile.js?v=20261201a"></script>
 </body>
 </html>

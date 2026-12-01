@@ -630,7 +630,8 @@ button.pill:hover { filter: brightness(.96); }
   display: flex; flex-direction: column; gap: 5px;
   font-size: var(--fs-md); color: var(--ink-2);
 }
-.fp-grid label.w2 { grid-column: span 2; }
+.fp-grid .w2 { grid-column: span 2; }
+.fp-grid .w4 { grid-column: 1 / -1; }
 .fp-grid input, .fp-grid select {
   padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
   font-size: var(--fs-body); font-family: inherit; color: var(--ink);
@@ -642,6 +643,30 @@ button.pill:hover { filter: brightness(.96); }
   background: #fff;
 }
 .fp-grid input::placeholder { color: #a3adc0; }
+
+.fp-note { margin: -4px 0 10px; font-size: var(--fs-md); color: var(--ink-3); }
+/* 筛查题答「有」或「不清楚」时标出，便于一眼看到需要关注的项 */
+.fp-grid select.flagged {
+  border-color: var(--orange); background: var(--orange-soft); color: var(--orange);
+}
+
+/* 多选项：一组可勾选的标签 */
+.fp-field {
+  display: flex; flex-direction: column; gap: 5px;
+  font-size: var(--fs-md); color: var(--ink-2);
+}
+.fp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fp-grid .fp-chips label {
+  flex-direction: row; align-items: center; gap: 6px;
+  padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fbfdff; font-size: var(--fs-body); line-height: 1.35;
+  color: var(--ink); cursor: pointer;
+}
+.fp-grid .fp-chips label.on {
+  border-color: var(--blue-2); background: var(--blue-soft); color: var(--blue);
+}
+.fp-grid .fp-chips label.off { opacity: .5; cursor: not-allowed; }
+.fp-grid .fp-chips input { width: auto; margin: 0; padding: 0; accent-color: var(--blue-2); }
 
 .fp-foot {
   display: flex; align-items: center; gap: 10px;
@@ -659,7 +684,7 @@ button.pill:hover { filter: brightness(.96); }
 }
 @media screen and (max-width: 560px) {
   .fp-grid { grid-template-columns: 1fr; }
-  .fp-grid label.w2 { grid-column: auto; }
+  .fp-grid .w2 { grid-column: auto; }
 }
 
 /* ---------- 右侧 AI 输出抽屉 ---------- */
