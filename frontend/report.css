@@ -241,6 +241,8 @@ body {
   content: ''; width: 4px; height: 13px; border-radius: 2px;
   background: linear-gradient(180deg, var(--blue), var(--blue-2));
 }
+/* 子块标题后的小字说明，如「学生与家长填写」 */
+.sub-note { font-size: var(--fs-xs); font-weight: 400; color: var(--ink-3); }
 .sub-empty { margin: 0; font-size: var(--fs-body); color: var(--ink-3); }
 
 .fit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px 10px; }
@@ -743,6 +745,43 @@ button.pill:hover { filter: brightness(.96); }
   font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px;
 }
 .ai-close:hover { color: var(--ink); }
+
+/* 生成流水线的五步进度：圆点 + 名称 + 一行状态，步与步之间用细线连起来 */
+.ai-steps {
+  display: flex; margin: 0; padding: 12px 10px 10px; list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+.ai-steps li {
+  position: relative; flex: 1; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  color: var(--ink-3); text-align: center;
+}
+.ai-steps li + li::before {
+  content: ""; position: absolute; top: 12px; right: 50%; width: 100%;
+  border-top: 2px solid var(--line);
+}
+.ai-steps i {
+  position: relative; z-index: 1;
+  width: 26px; height: 26px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #fff; border: 2px solid var(--line);
+  font-style: normal; font-size: var(--fs-xs); font-weight: 700; line-height: 1;
+}
+.ai-steps span { font-size: var(--fs-xs); line-height: 1.3; white-space: nowrap; }
+.ai-steps em {
+  min-height: 1.3em; font-style: normal; font-size: 12px; line-height: 1.3;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ai-steps .st-run, .ai-steps .st-retry, .ai-steps .st-done, .ai-steps .st-failed { color: var(--ink); }
+.ai-steps .st-run i { border-color: var(--blue-2); color: var(--blue-2); animation: ai-pulse 1.2s ease-in-out infinite; }
+.ai-steps .st-run em { color: var(--blue); }
+.ai-steps .st-retry i { border-color: var(--orange); color: var(--orange); animation: ai-pulse 1.2s ease-in-out infinite; }
+.ai-steps .st-retry em { color: var(--orange); }
+.ai-steps .st-done i { background: var(--green); border-color: var(--green); color: #fff; }
+.ai-steps .st-done em { color: var(--ink-3); }
+.ai-steps .st-done + li::before { border-top-color: var(--green); }
+.ai-steps .st-failed i { background: var(--red); border-color: var(--red); color: #fff; }
+.ai-steps .st-failed em { color: var(--red); }
 
 .ai-body { flex: 1; overflow-y: auto; padding: 14px 16px 20px; }
 .ai-empty { color: var(--ink-3); font-size: var(--fs-body); }

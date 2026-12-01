@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -74,10 +75,32 @@ def get_meta() -> dict[str, Any]:
     }
 
 
+_WEEKDAY_RE = re.compile(r"周[一二三四五六日天]")
+
+
+def _training_days(student: dict[str, Any]) -> int:
+    """档案里填的可训练时间提到了一周里的几天；写「每天」算 7 天，看不出来算 0。"""
+    text = str((student.get("training_environment") or {}).get("available_time") or "")
+    if "每天" in text or "每日" in text:
+        return 7
+    return len(set(_WEEKDAY_RE.findall(text.replace("周末", "周六周日"))))
+
+
 @router.get("/students", response_model=list[StudentSummary])
 def list_students() -> list[StudentSummary]:
+    """学生列表（摘要）。能正常生成处方的排在前面：
+
+    运动前健康筛查通过的在前，其中每周可训练天数多的更靠前（可训练时间少的学生，
+    处方每周只有一两个训练日）；筛查不通过的排在后面。条件相同的保持档案文件里的顺序。
+    """
+
+    def order(student: dict[str, Any]) -> tuple[bool, int]:
+        blocked = check_screening(student) is not None
+        return (blocked, 0 if blocked else -_training_days(student))
+
+    students = sorted(all_students(), key=order)
     summaries: list[StudentSummary] = []
-    for student in all_students():
+    for student in students:
         exam = student.get("physical_exam") or {}
         summaries.append(
             StudentSummary(
@@ -272,13 +295,15 @@ async def analyze_profile_stream(body: ProfileRequest) -> StreamingResponse:
 
 @router.post("/prescription:generate")
 async def generate_prescription(body: PrescriptionRequestBody) -> StreamingResponse:
-    """一人一策运动处方，以 SSE 流式返回。
+    """一人一策运动处方，以 SSE 流式返回。处方由多个 agent 分步生成。
 
     事件类型：
       screening  健康筛查不通过：返回筛查结论，不生成处方
-      status     进度说明（开始生成、知识库检索结果）
-      token      模型原始输出片段
-      retry      触发了一次重生成，data 为问题清单
+      status     进度说明（开始生成、知识库检索结果、组装）
+      agent      某个 agent 的状态：start 开始 / retry 输出没通过校验、正在修改 / done 完成 /
+                 failed 失败 / skip 这一步不需要调用模型。data 含 key、name、label、state
+      thinking   模型的思考片段，data 含 agent（哪个 agent）与 name（展示用标题）
+      token      模型输出片段，data 含 agent 与 name（它在写什么）
       result     最终处方 JSON
       error      生成失败（含知识库不可用）
       done       流结束
@@ -293,12 +318,8 @@ async def generate_prescription(body: PrescriptionRequestBody) -> StreamingRespo
                     return
                 elif kind == "status":
                     yield _sse("status", {"message": payload, "phase": "prescription"})
-                elif kind == "thinking":
-                    yield _sse("thinking", {"text": payload, "phase": "prescription"})
-                elif kind == "token":
-                    yield _sse("token", {"text": payload, "phase": "prescription"})
-                elif kind == "retry":
-                    yield _sse("retry", {"problems": payload, "phase": "prescription"})
+                elif kind in ("agent", "thinking", "token"):
+                    yield _sse(kind, {**payload, "phase": "prescription"})
                 elif kind == "result":
                     yield _sse("result", payload.model_dump())
                     yield _sse("done", {"ok": True})

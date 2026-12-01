@@ -63,8 +63,8 @@ async def generate_one(student_id: str) -> bool:
         if kind == "screening":
             print(f"  {name}：画像完成（{t_profile:.0f}s）；健康筛查结论「{data.conclusion}」，不生成处方")
             return True
-        elif kind == "retry":
-            retries += 1
+        elif kind == "agent":
+            retries += data["state"] == "retry"
         elif kind == "result":
             result = data
         elif kind == "error":
@@ -77,9 +77,11 @@ async def generate_one(student_id: str) -> bool:
         return False
 
     load = "、".join(f"{w.sessions_per_week}天×{w.session_minutes}分钟" for w in result.weekly_plan)
+    calls = sum(step.attempts for step in result.pipeline)
+    left = f"，{len(result.check_notes)} 个问题未通过自动核对" if result.check_notes else ""
     print(
         f"  {name}：完成（画像 {t_profile:.0f}s + 处方 {t_rx:.0f}s"
-        f"，重试 {retries} 次，{len(result.weekly_plan)} 周：{load}）"
+        f"，模型调用 {calls} 次、其中修改重试 {retries} 次，{len(result.weekly_plan)} 周：{load}{left}）"
     )
     return True
 

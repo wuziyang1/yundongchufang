@@ -1,13 +1,13 @@
 """LLM 接入层。
 
-对外只暴露 complete_json 与 stream_json 两个方法，业务代码不感知具体供应商。
+对外只暴露 complete 与 stream 两个方法，业务代码不感知具体供应商。
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from app.config import settings
@@ -113,17 +113,23 @@ def extract_json(text: str) -> dict[str, Any]:
     raise LLMError(f"模型输出无法解析为 JSON：{preview}")
 
 
+MockPayload = Callable[[], dict[str, Any]]
+
+
 class BaseProvider:
     name = "base"
 
-    async def complete(self, system: str, user: str) -> str:
+    async def complete(self, system: str, user: str, *, mock: MockPayload | None = None) -> str:
         raise NotImplementedError
 
-    async def stream(self, system: str, user: str) -> AsyncIterator[tuple[str, str]]:
+    async def stream(
+        self, system: str, user: str, *, mock: MockPayload | None = None
+    ) -> AsyncIterator[tuple[str, str]]:
         """流式输出。产出 ("thinking", 片段) 或 ("text", 片段)。
 
         thinking 片段是思考模型的自然语言推理过程，仅供前端展示；
         text 片段是正文（JSON），参与结构解析。
+        mock 是调用方给的离线占位输出，只有 mock 提供方会用到。
         """
         raise NotImplementedError
         yield ("text", "")  # pragma: no cover
@@ -163,7 +169,7 @@ class AnthropicCompatibleProvider(BaseProvider):
             kwargs["extra_body"] = {"temperature": settings.temperature}
         return kwargs
 
-    async def complete(self, system: str, user: str) -> str:
+    async def complete(self, system: str, user: str, *, mock: MockPayload | None = None) -> str:
         try:
             message = await self._client.messages.create(**self._kwargs(system, user))
         except self._api_error as exc:
@@ -177,7 +183,9 @@ class AnthropicCompatibleProvider(BaseProvider):
             block.text for block in message.content if getattr(block, "type", "") == "text"
         )
 
-    async def stream(self, system: str, user: str) -> AsyncIterator[tuple[str, str]]:
+    async def stream(
+        self, system: str, user: str, *, mock: MockPayload | None = None
+    ) -> AsyncIterator[tuple[str, str]]:
         try:
             async with self._client.messages.stream(**self._kwargs(system, user)) as stream:
                 async for event in stream:
@@ -204,19 +212,22 @@ class AnthropicCompatibleProvider(BaseProvider):
 class MockProvider(BaseProvider):
     """离线占位实现，仅供前端联调使用。
 
-    返回的内容带有明显的 [MOCK] 标记，便于区分真实模型输出。
+    不调用任何模型：输出由调用方通过 mock 参数给出（各业务模块自己知道占位结果长什么样），
+    内容带有明显的 [MOCK] 标记，便于区分真实模型输出。
     """
 
     name = "mock"
 
-    async def complete(self, system: str, user: str) -> str:
-        from app.llm.mock_payload import build_mock_payload
+    async def complete(self, system: str, user: str, *, mock: MockPayload | None = None) -> str:
+        if mock is None:
+            raise LLMError("mock 模式下调用方没有提供占位输出")
+        return json.dumps(mock(), ensure_ascii=False)
 
-        return json.dumps(build_mock_payload(system, user), ensure_ascii=False)
-
-    async def stream(self, system: str, user: str) -> AsyncIterator[tuple[str, str]]:
+    async def stream(
+        self, system: str, user: str, *, mock: MockPayload | None = None
+    ) -> AsyncIterator[tuple[str, str]]:
         yield ("thinking", "[MOCK] 正在根据档案做离线占位推理，以下输出为假数据，仅供前端联调。")
-        payload = await self.complete(system, user)
+        payload = await self.complete(system, user, mock=mock)
         step = 160
         for index in range(0, len(payload), step):
             yield ("text", payload[index : index + step])

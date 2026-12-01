@@ -3,11 +3,12 @@
 用法：
     uv run python -u scripts/check_kb.py                         # 默认三位学生，逐个打印明细
     uv run python -u scripts/check_kb.py BJ2025040243            # 指定学号
-    uv run python -u scripts/check_kb.py BJ2025040243 --prompt   # 再打印完整的处方 prompt
+    uv run python -u scripts/check_kb.py BJ2025040243 --prompt   # 再打印方案规划（流水线第一步）的完整 prompt
     uv run python -u scripts/check_kb.py --all                   # 全部学生的主题覆盖表（标定阈值用）
 
 明细包括：知识库状态、国标查表结果、每个检索主题的最高相关性分数与命中的摘录、
-知识库未覆盖的问题、候选动作数量与针对短板检索到的动作、prompt 长度。
+知识库未覆盖的问题、候选动作数量与针对短板检索到的动作、各 agent 分到哪几条摘录、
+方案规划的 prompt 长度。
 
 标定相关性阈值：换了重排服务或嵌入模型后，跑 --all，看「✓ 覆盖」与「✗ 未覆盖」两组的
 最高分各落在什么范围，把 KB_RERANK_MIN_SCORE（或 KB_DENSE_MIN_SCORE）设在两组之间。
@@ -22,8 +23,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.agents import designer, materials, planner, progression, reviewer, rules, summary  # noqa: E402
 from app.config import settings  # noqa: E402
-from app.prompts import prescription as prompt  # noqa: E402
 from app.schemas.record import HealthRecord  # noqa: E402
 from app.services.data_loader import all_students, find_student  # noqa: E402
 from app.services.kb import context as kb_context  # noqa: E402
@@ -85,8 +86,14 @@ def check(student_id: str, *, show_prompt: bool) -> None:
         names = "、".join(f"{exercise.code} {exercise.name}" for exercise in rec.exercises)
         print(f"  针对「{rec.item.name}」：{names}")
 
-    user_prompt = prompt.build_user_prompt(record=view, age=parse_age(record), context=context)
-    print(f"\nprompt 长度：system {len(prompt.SYSTEM)} 字符 + user {len(user_prompt)} 字符")
+    print("\n— 各 agent 分到的摘录（每个 agent 只拿与它的决定相关的检索主题）—")
+    for module in (planner, designer, reviewer, progression, summary):
+        given = rules.sort_ids(materials.citable(context, module.TOPICS, facts=False))
+        print(f"  {module.AGENT.name}：{len(given)} 条　{'、'.join(given) or '—'}")
+
+    age = parse_age(record)
+    user_prompt = planner.build_prompt(record=view, age=age, context=context, limit_minutes=rules.max_minutes(age))
+    print(f"\n方案规划的 prompt 长度：system {len(planner.AGENT.system)} 字符 + user {len(user_prompt)} 字符")
     if show_prompt:
         print("\n" + "-" * 100 + "\n" + user_prompt)
 

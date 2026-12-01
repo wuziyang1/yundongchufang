@@ -1,6 +1,14 @@
 const { createApp } = Vue;
 
-const AI_TITLE = '运动处方 · 模型分析';
+/* 处方生成流水线的五步，key 与后端 agent 事件里的 key 对应 */
+const AGENT_STEPS = [
+  { key: 'planner', name: '方案规划' },
+  { key: 'designer', name: '课次设计' },
+  { key: 'reviewer', name: '安全审核' },
+  { key: 'progression', name: '周进阶' },
+  { key: 'summary', name: '处方总述' },
+];
+const freshSteps = () => AGENT_STEPS.map((s) => ({ ...s, state: 'wait', note: '', seconds: 0, runs: 0 }));
 
 /* 锻炼重点候选项：模型 goals 命中则勾选，未命中的 goals 作为「其他目标」展示 */
 const GOAL_OPTIONS = [
@@ -155,6 +163,8 @@ createApp({
       generating: false,
       stage: '',
       genError: '',
+      // 生成流水线五步的进度：wait 等待 / run 进行中 / retry 修改中 / done 完成 / failed 未完成
+      agentSteps: freshSteps(),
       // 健康筛查不通过时的结论；有值即表示该学生不生成处方
       screening: null,
       exerciseMap: {},
@@ -231,6 +241,27 @@ createApp({
         });
       });
       return rows;
+    },
+
+    /* 1.3 训练信息：学生与家长填写的内容，随档案交给模型，每周练几天、每次多长、选什么动作都受它影响。
+       档案里的「计划训练周期」不在此列：处方固定 4 周，它目前不生效 */
+    trainingRows() {
+      const g = (this.record && this.record.goals_and_activity) || {};
+      const e = (this.record && this.record.training_environment) || {};
+      const list = (v) => (Array.isArray(v) ? v.filter(Boolean).join('、') : (v || ''));
+      const pe = String(g.pe_classes_per_week || '').trim();
+      return [
+        { label: '可训练时间', value: e.available_time, wide: true },
+        { label: '每周体育课', value: /^\d+$/.test(pe) ? `${pe} 节` : pe },
+        { label: '课外运动', value: g.extracurricular },
+        { label: '力量训练经历', value: g.strength_experience },
+        { label: '喜欢的运动', value: g.likes },
+        { label: '希望改善', value: list(g.goals), wide: true },
+        { label: '锻炼场景', value: list(e.scenes), wide: true },
+        { label: '活动空间', value: e.space },
+        { label: '陪同人', value: e.supervision },
+        { label: '可用器材', value: list(e.equipment), wide: true },
+      ];
     },
 
     goalOptions() {
@@ -537,6 +568,7 @@ createApp({
       this.genError = '';
       this.screening = null;
       this.aiMessages = [];
+      this.agentSteps = freshSteps();
       this.weekFilter = 1;
       this.closePop();
       document.title = '运动处方报告';
@@ -683,17 +715,16 @@ createApp({
           this.stage = payload.message + '…';
           this.pushAiNote(payload.message + '…');
           break;
+        case 'agent':
+          this.handleAgent(payload);
+          break;
         case 'thinking':
-          this.stage = '模型正在依据检索到的资料设计运动处方…';
-          this.appendThink(AI_TITLE, payload.text);
+          this.stage = `${payload.name}：模型正在思考…`;
+          this.appendThink(`${payload.name} · 模型分析`, payload.text);
           break;
         case 'token':
-          this.stage = '模型正在输出处方数据…';
-          this.bumpProgress('处方', payload.text.length);
-          break;
-        case 'retry':
-          this.stage = '输出未通过校验，正在重新生成…';
-          this.pushAiNote('输出未通过校验，正在重新生成…');
+          this.stage = `模型正在写入${payload.name}…`;
+          this.bumpProgress(payload.name, payload.text.length);
           break;
         case 'result':
           this.applyResult(payload);
@@ -708,6 +739,52 @@ createApp({
         case 'error':
           this.genError = payload.message;
           this.pushAiNote('生成失败：' + payload.message);
+          break;
+      }
+    },
+
+    /* 流水线里某一步的状态变化：更新五步进度，并在抽屉里记一行。
+       同一步可能运行多次（课次设计被审核打回后修改、周进阶逐周运行），耗时累加 */
+    handleAgent(payload) {
+      const step = this.agentSteps.find((s) => s.key === payload.key);
+      if (!step) return;
+      const title = payload.label ? `${payload.name}（${payload.label}）` : payload.name;
+      switch (payload.state) {
+        case 'start':
+          step.runs += 1;
+          step.state = 'run';
+          step.note = payload.label || '进行中';
+          this.stage = `${title}…`;
+          this.pushAiNote(`${title}：开始`);
+          break;
+        case 'retry': {
+          const problems = payload.problems || [];
+          const first = (problems[0] || '').slice(0, 70);
+          const more = problems.length > 1 ? `（共 ${problems.length} 处）` : '';
+          step.state = 'retry';
+          step.note = `第 ${payload.attempt} 次`;
+          this.stage = `${title}：输出未通过校验，正在修改…`;
+          this.pushAiNote(`${title}：输出未通过校验，正在修改${first ? `——${first}${more}` : ''}`);
+          break;
+        }
+        case 'done':
+          step.seconds += payload.seconds || 0;
+          step.state = 'done';
+          step.note = `${Math.round(step.seconds)} 秒`;
+          this.pushAiNote(`${title}：完成，用时 ${Math.round(payload.seconds || 0)} 秒`);
+          break;
+        case 'skip':
+          // 这一步不需要调用模型（如某一周与上一周相同）
+          if (step.state !== 'run' && step.state !== 'retry') {
+            step.state = 'done';
+            step.note = step.runs ? `${Math.round(step.seconds)} 秒` : '沿用';
+          }
+          this.pushAiNote(`${title}：${payload.message}`);
+          break;
+        case 'failed':
+          step.state = 'failed';
+          step.note = '未完成';
+          this.pushAiNote(`${title}：未完成`);
           break;
       }
     },

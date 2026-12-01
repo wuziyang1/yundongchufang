@@ -1,6 +1,7 @@
 """运动处方输出契约（一人一策能力的产物）。
 
 处方是一份 4 周计划：weekly_plan 每周一条，每周下面是周一到周日每天的安排，逐周循序渐进。
+它由多个 agent 分步生成（见 app/agents），pipeline 记录每一步的运行情况。
 处方里每个带专业判断的条目都有 evidence_ids，指向本份处方 assessment（S 条目，国标查表结果）
 或 evidence（E 条目，知识库摘录）里的编号；编号由代码核对，随处方一起留档，可逐条回溯出处。
 """
@@ -61,6 +62,7 @@ class DayPlan(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     day: str = ""  # 周一 … 周日
+    unit: str = ""  # 当天练的训练单元（A、B…），休息日为空；同一个单元四周里动作不变
     theme: str = ""
     total_minutes: int | None = None
     is_training_day: bool = True
@@ -74,6 +76,7 @@ class WeekPlan(BaseModel):
 
     week: int = 0
     phase: str = ""  # 所处阶段，由代码按周次填写
+    progress: str = ""  # 本周唯一的进阶方式：起步 / 维持 / 加训练日 / 延长时长 / 提高强度 / 增加剂量
     focus: str = ""
     # 以下两项由代码从 days 算出：这一周有几个训练日、训练日里最长的一次多少分钟
     sessions_per_week: int | None = None
@@ -190,6 +193,19 @@ class KnowledgeGap(BaseModel):
     note: str = ""
 
 
+class AgentTrace(BaseModel):
+    """生成这份处方时一个 agent 的一次运行。"""
+
+    model_config = ConfigDict(extra="allow")
+
+    agent: str = ""
+    name: str = ""
+    attempts: int = 0
+    seconds: float = 0.0
+    output_chars: int = 0
+    problems: list[str] = Field(default_factory=list)  # 试完仍没修好的问题
+
+
 class PrescriptionResult(BaseModel):
     """处方接口的完整返回体。"""
 
@@ -212,4 +228,7 @@ class PrescriptionResult(BaseModel):
     evidence: list[EvidenceItem] = Field(default_factory=list)
     knowledge_gaps: list[KnowledgeGap] = Field(default_factory=list)
     knowledge_base: KnowledgeBaseInfo = Field(default_factory=KnowledgeBaseInfo)
+    # 生成过程留档：各 agent 的运行记录，以及没有通过自动核对的问题（供审核人查看，页面不展示原文）
+    pipeline: list[AgentTrace] = Field(default_factory=list)
+    check_notes: list[str] = Field(default_factory=list)
     disclaimer: str = ""

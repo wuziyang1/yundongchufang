@@ -11,10 +11,12 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from functools import partial
 from typing import Any
 
 from pydantic import ValidationError
 
+from app.llm.mock_payload import mock_profile
 from app.llm.provider import LLMError, LLMServiceError, extract_json, get_provider
 from app.prompts import profile as prompt
 from app.schemas.profile import ProfileResult
@@ -210,6 +212,8 @@ async def stream_profile(record: HealthRecord) -> AsyncIterator[tuple[str, Any]]
         yield ("status", _grading_summary(grading))
 
     user_prompt = prompt.build_user_prompt(record_view, grading)
+    # mock 模式的占位画像从查表结果里读各维度等级，与是否重试无关
+    mock = partial(mock_profile, user_prompt)
     last_error = ""
 
     for attempt in range(2):
@@ -219,7 +223,7 @@ async def stream_profile(record: HealthRecord) -> AsyncIterator[tuple[str, Any]]
 
         buffer: list[str] = []
         try:
-            async for kind, chunk in provider.stream(prompt.SYSTEM, user_prompt):
+            async for kind, chunk in provider.stream(prompt.SYSTEM, user_prompt, mock=mock):
                 if kind == "thinking":
                     yield ("thinking", chunk)
                     continue

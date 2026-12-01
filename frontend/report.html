@@ -6,7 +6,7 @@
 <title>运动处方报告</title>
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/marked@12.0.2/marked.min.js"></script>
-<link rel="stylesheet" href="/static/report.css?v=20261201e" />
+<link rel="stylesheet" href="/static/report.css?v=20261201j" />
 </head>
 <body>
 <div id="report">
@@ -40,7 +40,7 @@
   <div class="gen-bar" v-if="generating">
     <div class="gen-track"><i></i></div>
     <span class="gen-text">{{ stage }}</span>
-    <span class="gen-hint">先检索知识库，再由模型依据档案与检索到的资料生成处方，约需一至数分钟，请勿关闭页面</span>
+    <span class="gen-hint">先检索知识库，再分五步生成：方案规划、课次设计、安全审核、周进阶、处方总述，约需一至数分钟，请勿关闭页面</span>
   </div>
 
   <div class="gen-alert" v-if="genError">{{ genError }}</div>
@@ -247,6 +247,17 @@
               </div>
             </div>
             <p class="sub-empty" v-else>暂无体质测试成绩记录。</p>
+          </div>
+
+          <!-- 1.3 训练信息：学生与家长填写，随档案交给模型，每周练几天、每次多长、选什么动作都受它影响 -->
+          <div class="sub-sec">
+            <h4 class="sub-title">训练信息<span class="sub-note">学生与家长填写</span></h4>
+            <div class="info-grid">
+              <div class="f" v-for="r in trainingRows" :key="r.label" :class="{ wide: r.wide }">
+                <label>{{ r.label }}</label>
+                <u>{{ r.value || '—' }}</u>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -486,6 +497,14 @@
       <span class="ai-sub">{{ generating ? '模型输出中…' : (aiMessages.length ? '已结束' : '') }}</span>
       <button class="ai-close" @click="aiOpen = false">×</button>
     </div>
+    <!-- 生成流水线的五步进度 -->
+    <ol class="ai-steps" v-if="generating || agentSteps.some((s) => s.state !== 'wait')">
+      <li v-for="(s, i) in agentSteps" :key="s.key" :class="'st-' + s.state">
+        <i>{{ s.state === 'done' ? '✓' : (s.state === 'failed' ? '!' : i + 1) }}</i>
+        <span>{{ s.name }}</span>
+        <em>{{ s.note }}</em>
+      </li>
+    </ol>
     <div class="ai-body" ref="aiBody">
       <p class="ai-empty" v-if="!aiMessages.length">点击「生成处方」后，模型的实时输出会显示在这里。</p>
       <template v-for="(m, i) in aiMessages" :key="i">
@@ -506,6 +525,6 @@
 <script src="/static/sse.js?v=20261118"></script>
 <script src="/static/ai-panel.js?v=20261118"></script>
 <script src="/static/intake-form.js?v=20261201b"></script>
-<script src="/static/report.js?v=20261201e"></script>
+<script src="/static/report.js?v=20261201j"></script>
 </body>
 </html>
