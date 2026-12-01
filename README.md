@@ -45,7 +45,7 @@ bash rag/scripts/run_index.sh
 
 除内置档案外，点工具条的 **「✎ 自行录入档案」** 可展开录入表单，填写基本信息、体测成绩、
 健康状况与运动习惯；点「保存档案并生成处方」后，档案会追加进
-`backend/app/data/mock_students.json`（学号由服务端生成，`CU` 前缀），
+`backend/app/data/students.json`（学号由服务端生成，`CU` 前缀），
 该学生随即出现在下拉列表中，并直接走画像 + 处方生成流程。
 
 报告页是纯 HTML 流式页面：宽度跟随窗口（上限 1180px）、高度随内容增长，窄屏时分栏自动折行，
@@ -312,7 +312,7 @@ curl -s -X POST http://127.0.0.1:8077/api/v1/profile:analyze \
 | 位置 | 内容 |
 |---|---|
 | Milvus `knowledge_chunks` | **知识库**：评分表、权威资料、动作条目。由 `rag/` 从 `rag/knowledge/` 下的 PDF 入库，版本用知识库指纹表示 |
-| `app/data/mock_students.json` | 学生档案（内置 mock 20 份 + 前端录入追加），唯一档案来源 |
+| `app/data/students.json` | 学生档案（内置 mock 20 份 + 前端录入追加），唯一档案来源 |
 | `app/data/emergency_keywords.json` | 24 个急症关键词与固定返回模板 |
 | `app/data/exercises.json`、`app/data/knowledge.json` | 早期由 AI 整理的动作库与知识卡片。**已停用**，文件保留，不参与检索与生成 |
 

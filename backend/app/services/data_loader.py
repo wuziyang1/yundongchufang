@@ -2,7 +2,7 @@
 
 启动时一次性读入内存，v1 不引入数据库。
 
-学生档案只有一个来源：data/mock_students.json（前端录入的新档案也追加进来）。
+学生档案只有一个来源：data/students.json（前端录入的新档案也追加进来）。
 生成留档只有两个目录：画像进 data/profiles，处方进 data/prescriptions，
 同一学号重复生成直接覆盖，均以 <student_id>.json 命名。
 
@@ -30,12 +30,13 @@ def _load(filename: str) -> dict[str, Any]:
         return json.load(handle)
 
 
-STUDENTS_FILE = DATA_DIR / "mock_students.json"
+STUDENTS_FILE = DATA_DIR / "students.json"
 
 
 @lru_cache(maxsize=1)
-def mock_students() -> list[dict[str, Any]]:
-    return _load("mock_students.json")["students"]
+def all_students() -> list[dict[str, Any]]:
+    with STUDENTS_FILE.open(encoding="utf-8") as handle:
+        return json.load(handle)["students"]
 
 
 @lru_cache(maxsize=1)
@@ -43,12 +44,8 @@ def emergency_rules() -> dict[str, Any]:
     return _load("emergency_keywords.json")
 
 
-def all_students() -> list[dict[str, Any]]:
-    return mock_students()
-
-
 def save_student(record: dict[str, Any]) -> dict[str, Any]:
-    """把前端录入的档案追加进 mock_students.json，并返回带学号的完整档案。
+    """把前端录入的档案追加进 students.json，并返回带学号的完整档案。
 
     学号始终由服务端生成（CU 前缀 + 时间戳 + 随机串），不采用用户输入，
     且循环避开已存在的学号，避免覆盖已有档案。
@@ -68,7 +65,7 @@ def save_student(record: dict[str, Any]) -> dict[str, Any]:
     with STUDENTS_FILE.open("w", encoding="utf-8") as handle:
         json.dump(data, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
-    mock_students.cache_clear()
+    all_students.cache_clear()
     return record
 
 

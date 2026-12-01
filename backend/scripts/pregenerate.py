@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.config import settings  # noqa: E402
 from app.schemas.record import HealthRecord  # noqa: E402
-from app.services.data_loader import find_student, mock_students, record_emergency  # noqa: E402
+from app.services.data_loader import all_students, find_student, record_emergency  # noqa: E402
 from app.services.prescription_service import stream_prescription  # noqa: E402
 from app.services.profile_service import analyze_profile  # noqa: E402
 from app.services.safety import check_emergency  # noqa: E402
@@ -86,7 +86,7 @@ async def generate_one(student_id: str) -> bool:
 async def main() -> None:
     args = sys.argv[1:]
     if args == ["--all"]:
-        ids = [s["student_id"] for s in mock_students()]
+        ids = [s["student_id"] for s in all_students()]
     elif args:
         ids = args
     else:

@@ -109,7 +109,7 @@ def list_students() -> list[StudentSummary]:
 
 @router.post("/students")
 def create_student(record: HealthRecord) -> dict[str, Any]:
-    """把前端录入的新档案追加进 mock_students.json，返回带服务端学号的完整档案。
+    """把前端录入的新档案追加进 students.json，返回带服务端学号的完整档案。
 
     保存后该学生即出现在 /students 列表中，可直接走画像与处方生成流程。
     """
