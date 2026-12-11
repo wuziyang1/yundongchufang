@@ -1,0 +1,364 @@
+/* 首页：选择学生档案与三个入口。版式、配色与健康知识问答的首页一致，主色取自 logo 的墨蓝 */
+:root {
+  color-scheme: light;
+  --navy: #063b57;
+  --navy-hover: #0a5078;
+  --blue: #1f73ad;
+  --mist-soft: #f0f5f9;
+  --paper: #f4f7fa;
+  --surface: #ffffff;
+  --line: #dae2ea;
+  --line-strong: #c1ced9;
+  --ink: #12263a;
+  --ink-body: #23364a;
+  --muted: #5b6b7b;
+  --faint: #74838f;
+  --danger: #c8322b;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.home {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+/* 右下角的跑道弯道，从卡片后面露出来 */
+.home-track {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(30vw, 400px);
+  height: auto;
+  color: #d3dfe9;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+
+.home-inner {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 48px 36px 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  gap: 64px;
+}
+
+/* ---------- 左侧：名称与要点 ---------- */
+.home-logo {
+  display: block;
+  width: 232px;
+  height: auto;
+}
+
+.home-intro h1 {
+  margin: 44px 0 0;
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  color: var(--navy);
+}
+
+.home-lead {
+  margin: 16px 0 0;
+  font-size: 17px;
+  line-height: 1.75;
+  color: var(--ink-body);
+}
+
+/* 放不下一行时在逗号后换行，不把句子从中间截断 */
+.home-lead span {
+  display: inline-block;
+}
+
+.home-points {
+  list-style: none;
+  margin: 30px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 11px;
+}
+
+.home-points li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  color: var(--ink-body);
+}
+
+.home-points li::before {
+  content: "";
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--navy);
+}
+
+/* ---------- 右侧：选择档案与入口 ---------- */
+.home-card {
+  padding: 34px 34px 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(6, 59, 87, 0.05), 0 22px 44px -18px rgba(6, 59, 87, 0.18);
+}
+
+.home-group {
+  margin: 0 0 22px;
+}
+
+.home-legend {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.home-select {
+  display: block;
+  width: 100%;
+  height: 52px;
+  padding: 0 44px 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235b6b7b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center / 18px;
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-size: 16.5px;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.home-select:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background-color: var(--mist-soft);
+}
+
+.home-select:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+.home-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.home-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.home-action:hover {
+  border-color: var(--line-strong);
+  background: var(--mist-soft);
+}
+
+.home-action svg {
+  flex-shrink: 0;
+  color: var(--faint);
+}
+
+.home-action.primary {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.home-action.primary:hover {
+  border-color: var(--navy-hover);
+  background: var(--navy-hover);
+}
+
+.home-action.primary svg {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* 还没选好档案：入口照常显示，点了给出提示 */
+.home-action.waiting,
+.home-action.muted {
+  cursor: default;
+}
+
+.home-action.waiting:hover,
+.home-action.muted:hover {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+/* 这名学生还没有这份报告：「查看」显示成不可用，点了提示先去生成 */
+.home-action.muted {
+  color: var(--faint);
+}
+
+.home-hint {
+  min-height: 20px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  color: var(--danger);
+}
+
+.home-alt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+.home-intake {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 22px;
+  border: 1.5px solid var(--navy);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--navy);
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.home-intake:hover {
+  background: var(--mist-soft);
+}
+
+.home-note {
+  position: relative;
+  margin: 0;
+  padding: 0 24px 22px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--faint);
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 900px) {
+  .home-track {
+    display: none;
+  }
+
+  .home-inner {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    align-content: start;
+    gap: 26px;
+    max-width: 620px;
+    padding: 28px 20px 20px;
+  }
+
+  .home-logo {
+    width: 184px;
+  }
+
+  .home-intro h1 {
+    margin-top: 26px;
+    font-size: 32px;
+  }
+
+  .home-lead {
+    margin-top: 10px;
+    font-size: 15.5px;
+  }
+
+  .home-points {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 16px;
+  }
+
+  .home-points li {
+    gap: 8px;
+    font-size: 14.5px;
+  }
+
+  .home-points li::before {
+    width: 6px;
+    height: 6px;
+  }
+
+  .home-card {
+    padding: 22px 18px 18px;
+    border-radius: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .home-card {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .home-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

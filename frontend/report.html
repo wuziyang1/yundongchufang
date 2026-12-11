@@ -12,27 +12,16 @@
 <div id="report">
 
   <!-- 工具条 -->
+  <!-- 换学生、生成运动处方、录入档案这些入口都在首页，这里只留与当前这份报告有关的操作 -->
   <div class="toolbar">
-    <select class="tb-select" v-model="selectedId" :disabled="generating">
-      <option value="" disabled>选择学生档案…</option>
-      <option v-for="s in students" :key="s.student_id" :value="s.student_id">
-        {{ cached[s.student_id] ? '★ ' : '' }}{{ s.name }} · {{ s.grade }}{{ s.gender }} · {{ s.age }}岁
-      </option>
-    </select>
-    <button class="tb-btn primary" v-if="!generating" :disabled="!selectedId" @click="generate">
-      生成处方
-    </button>
-    <button class="tb-btn danger" v-else-if="generating" @click="stopGenerate">■ 停止生成</button>
+    <a class="tb-btn" :href="homeHref">← 首页</a>
+    <span class="tb-title" v-if="toolbarTitle">{{ toolbarTitle }}</span>
+    <button class="tb-btn danger" v-if="generating" @click="stopGenerate">■ 停止生成</button>
     <button class="tb-btn" :class="{ active: aiOpen }" v-if="aiMessages.length || generating"
             @click="aiOpen = !aiOpen">AI 过程</button>
     <span class="tb-stage" v-if="generating">{{ stage }}</span>
     <span class="tb-spacer"></span>
-    <button class="tb-btn accent" :class="{ active: showForm }" @click="showForm = !showForm">
-      ✎ 自行录入档案
-    </button>
-    <button class="tb-btn" :disabled="!selectedId" @click="openProfile"
-            title="查看第一阶段档案理解（体质画像）的分析结果">查看档案理解报告</button>
-    <button class="tb-btn" :disabled="!hasData || generating" @click="exportPdf"
+    <button class="tb-btn" v-if="!showForm" :disabled="!hasData || generating" @click="exportPdf"
             title="把当前处方报告存为 PDF 文件：打印对话框里选择「存储为 PDF」">导出 PDF</button>
   </div>
 
@@ -170,7 +159,7 @@
     <div class="fp-foot">
       <span class="fp-err" v-if="formError">{{ formError }}</span>
       <span class="fp-spacer"></span>
-      <button class="tb-btn" @click="showForm = false">收起</button>
+      <a class="tb-btn" href="/">返回首页</a>
       <button class="tb-btn primary" :disabled="formSaving || generating" @click="submitCustom">
         {{ formSaving ? '保存中…' : '保存档案并生成处方' }}
       </button>
@@ -366,7 +355,7 @@
               </div>
             </div>
           </template>
-          <p class="dt-empty" v-else-if="legacyPlan">这份处方是旧版格式，没有 4 周的每日安排，点「生成处方」重新生成后即可看到。</p>
+          <p class="dt-empty" v-else-if="legacyPlan">这份处方是旧版格式，没有 4 周的每日安排，回到首页点「生成运动处方」重新生成后即可看到。</p>
           <p class="dt-empty" v-else>生成处方后，这里按周展示 4 周训练计划，每周是周一到周日的安排。</p>
         </div>
       </section>
@@ -504,7 +493,7 @@
       </li>
     </ol>
     <div class="ai-body" ref="aiBody">
-      <p class="ai-empty" v-if="!aiMessages.length">点击「生成处方」后，模型的实时输出会显示在这里。</p>
+      <p class="ai-empty" v-if="!aiMessages.length">生成处方时，模型的实时输出会显示在这里。</p>
       <template v-for="(m, i) in aiMessages" :key="i">
         <div class="ai-note" v-if="m.kind === 'note'">{{ m.text }}</div>
         <div class="ai-progress" v-else-if="m.kind === 'progress'">
@@ -523,6 +512,6 @@
 <script src="/static/sse.js?v=20261118"></script>
 <script src="/static/ai-panel.js?v=20261118"></script>
 <script src="/static/intake-form.js?v=20261201b"></script>
-<script src="/static/report.js?v=20261201k"></script>
+<script src="/static/report.js?v=20261211b"></script>
 </body>
 </html>

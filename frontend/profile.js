@@ -21,26 +21,15 @@ const EMPTY_PROFILE = {
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-/* 自行录入表单的默认值：预填孙浩然（BJ2025040243）的完整档案，健康筛查六项均为「没有」，
-   不改任何字段直接提交也能走通保存与生成流程 */
-const DEFAULT_FORM = {
-  name: '孙浩然', gender: '男', age: '13', grade: '初一',
-  height: '160.0', weight: '68.5', fhl: '2350',
-  wsm: '9.4', ldty: '172', zwtqq: '3.5', yfzts: '', wsmwfp: '',
-  yqm: '5分05秒', bbm: '', ytxs: '1', ywqz: '',
-  ...INTAKE_DEFAULTS,
-};
-
 createApp({
-  mixins: [AiPanelMixin, IntakeFormMixin],
+  mixins: [AiPanelMixin],
 
   data() {
     return {
       profile: clone(EMPTY_PROFILE),
-      record: null,
-      students: [],
-      cached: {},
+      // 这份报告是谁的：学号由首页带在地址里（?id=），档案原文用来在工具条上显示是哪名学生
       selectedId: '',
+      record: null,
       // 健康筛查不通过时的结论：只影响运动处方，档案理解报告照常生成
       screening: null,
       error: '',
@@ -48,10 +37,6 @@ createApp({
       generating: false,
       stage: '',
       genError: '',
-      showForm: false,
-      form: clone(DEFAULT_FORM),
-      formSaving: false,
-      formError: '',
       refPop: null,
     };
   },
@@ -61,11 +46,16 @@ createApp({
     hasData() {
       return !!(this.profile && this.profile.generated_at);
     },
-    /* 回到处方报告页时携带当前学生，对方页面据此自动选中并载入 */
-    backHref() {
-      return this.selectedId
-        ? '/report?id=' + encodeURIComponent(this.selectedId)
-        : '/report';
+    /* 回首页时带上当前学生，首页据此选中同一份档案 */
+    homeHref() {
+      return this.selectedId ? '/?id=' + encodeURIComponent(this.selectedId) : '/';
+    },
+    /* 工具条上的标题：这份报告的学生 */
+    toolbarTitle() {
+      if (!this.record) return '';
+      const e = this.record.physical_exam || {};
+      const who = [`${e.SCHOOL_GRADE || ''}${e.XB || ''}`, e.NL ? `${e.NL}岁` : ''].filter(Boolean);
+      return [this.record.name, ...who].filter(Boolean).join(' · ');
     },
     basic() { return this.profile.basic || {}; },
     dims() { return this.profile.fitness_dimensions || []; },
@@ -117,45 +107,35 @@ createApp({
     },
   },
 
-  watch: {
-    /* 切换学生后自动尝试载入该学生的画像；生成中下拉已禁用，这里再兜底一次 */
-    selectedId(id) {
-      if (id && !this.generating) this.load();
-    },
-  },
-
   mounted() {
     // Esc 关闭依据卡片
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.refPop) this.closeRef();
     });
 
-    const studentsReady = fetch('/api/v1/students')
-      .then((r) => r.json())
-      .then((list) => { this.students = list; })
-      .catch(() => {});
-
-    Promise.all([studentsReady, this.refreshCached()]).then(() => {
-      // 从处方报告页带学生编号跳转过来：直接定位该学生并载入
-      const id = new URLSearchParams(location.search).get('id');
-      const initial = this.students.find((s) => s.student_id === id);
-      if (initial) {
-        this.selectedId = initial.student_id; // watch 触发载入
-      } else if (!this.selectedId && this.students.length) {
-        this.selectedId = this.students[0].student_id;
-      }
-    });
+    // 本页由首页带学号进入：?id=学号 查看已有的档案理解报告，再带 run=1 则立即生成
+    const params = new URLSearchParams(location.search);
+    const id = params.get('id') || '';
+    if (!id) {
+      location.replace('/');
+      return;
+    }
+    this.selectedId = id;
+    if (params.has('run')) {
+      // 地址里去掉 run：生成期间或之后刷新页面，载入的是留档结果，不会再生成一遍
+      history.replaceState(null, '', '/profile?id=' + encodeURIComponent(id));
+      this.generate();
+    } else {
+      this.fetchRecord();
+      this.load();
+    }
   },
 
   methods: {
-    refreshCached() {
-      return fetch('/api/v1/pregenerated')
-        .then((r) => r.json())
-        .then((d) => {
-          const map = {};
-          (d.items || []).forEach((it) => { map[it.student_id] = it; });
-          this.cached = map;
-        })
+    fetchRecord() {
+      fetch(`/api/v1/students/${this.selectedId}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((rec) => { if (rec) this.record = rec; })
         .catch(() => {});
     },
 
@@ -166,10 +146,13 @@ createApp({
       this.resetState();
       try {
         const res = await fetch(`/api/v1/pregenerated/${this.selectedId}`);
+        if (res.status === 404) {
+          this.error = '这名学生还没有档案理解报告，请回到首页点「生成档案理解报告」。';
+          return;
+        }
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
-          this.error = body.detail
-            || `该学生（${this.selectedId}）还没有生成过档案理解报告，点「生成档案理解报告」即可实时生成`;
+          this.error = `载入失败：${body.detail || res.status}`;
           return;
         }
         const data = await res.json();
@@ -178,7 +161,7 @@ createApp({
         if (data.profile) {
           this.applyProfile(data.profile);
         } else {
-          this.error = '该学生还没有档案理解报告，点「生成档案理解报告」即可实时生成';
+          this.error = '这名学生还没有档案理解报告，请回到首页点「生成档案理解报告」。';
         }
       } catch (err) {
         this.error = `载入失败：${err}`;
@@ -198,12 +181,10 @@ createApp({
     resetState() {
       this.refPop = null;
       this.profile = clone(EMPTY_PROFILE);
-      this.record = null;
       this.error = '';
       this.genError = '';
       this.screening = null;
       this.aiMessages = [];
-      this.showForm = false;
       document.title = '健康档案理解';
     },
 
@@ -214,7 +195,9 @@ createApp({
       this.aiOpen = true;
       this.stage = '正在读取健康档案…';
       try {
-        const record = await (await fetch(`/api/v1/students/${this.selectedId}`)).json();
+        const res = await fetch(`/api/v1/students/${this.selectedId}`);
+        if (!res.ok) throw new Error(`没有找到学号为 ${this.selectedId} 的档案`);
+        const record = await res.json();
         this.record = record;
         await this.streamGenerate(record);
       } catch (err) {
@@ -245,76 +228,7 @@ createApp({
         this.generating = false;
         this.stage = '';
         this.abortCtrl = null;
-        // 生成结果已在后端落盘：刷新下拉里的 ★ 标记
-        this.refreshCached();
       }
-    },
-
-    /* ---------- 自行录入 ---------- */
-
-    buildRecord() {
-      const f = this.form;
-      if (!f.name || !f.age || !f.height || !f.weight) {
-        this.formError = '请至少填写姓名、年龄、身高、体重';
-        return null;
-      }
-      this.formError = '';
-      const today = new Date().toISOString().slice(0, 10);
-      return {
-        student_id: '',
-        name: f.name,
-        school: '',
-        physical_exam: {
-          XB: f.gender, NL: f.age, SG: f.height, TZ: f.weight,
-          FHL: f.fhl, SCHOOL_GRADE: f.grade, UP_TIME: today,
-        },
-        fitness_test: {
-          NJ: f.grade, XB: f.gender, SGCJ: f.height, TZCJ: f.weight, FHLCJ: f.fhl,
-          WSMCJ: f.wsm, LDTYCJ: f.ldty, ZWTQQCJ: f.zwtqq, YFZTSCJ: f.yfzts,
-          WSMWFPCJ: f.wsmwfp,
-          YQMCJ: f.yqm, BBMCJ: f.bbm, YTXSCJ: f.ytxs, YWQZCJ: f.ywqz,
-        },
-        ...this.intakeBlocks(),
-      };
-    },
-
-    async submitCustom() {
-      if (this.formSaving || this.generating) return;
-      const record = this.buildRecord();
-      if (!record) return;
-
-      this.formSaving = true;
-      let saved;
-      try {
-        const res = await fetch('/api/v1/students', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(record),
-        });
-        if (!res.ok) {
-          let detail = `HTTP ${res.status}`;
-          try { detail = (await res.json()).detail || detail; } catch (e) { /* 原样提示 */ }
-          this.formError = `保存失败：${detail}`;
-          return;
-        }
-        saved = await res.json();
-      } catch (err) {
-        this.formError = `保存失败：${err}`;
-        return;
-      } finally {
-        this.formSaving = false;
-      }
-
-      // 新档案已落盘：刷新下拉列表并选中，再直接走画像生成流程。
-      // selectedId 变更触发的 watch 会被 streamGenerate 同步置起的 generating 挡住，不会误载入
-      fetch('/api/v1/students')
-        .then((r) => r.json())
-        .then((list) => { this.students = list; })
-        .catch(() => {});
-      this.resetState();
-      this.selectedId = saved.student_id;
-      this.record = saved;
-      await this.streamGenerate(saved);
     },
 
     stopGenerate() {

@@ -157,8 +157,7 @@ createApp({
       rx: clone(EMPTY_RX),
       record: null,
       hasData: false,
-      students: [],
-      cached: {},
+      // 这份报告是谁的：学号由首页带在地址里（?id=），录入新档案保存后换成新学号
       selectedId: '',
       generating: false,
       stage: '',
@@ -181,6 +180,21 @@ createApp({
   },
 
   computed: {
+    /* ---------- 工具条 ---------- */
+
+    /* 回首页时带上当前学生，首页据此选中同一份档案 */
+    homeHref() {
+      return this.selectedId ? '/?id=' + encodeURIComponent(this.selectedId) : '/';
+    },
+    /* 工具条上的标题：录入档案时是表单名，其余时候是这份报告的学生 */
+    toolbarTitle() {
+      if (this.showForm) return '录入档案';
+      if (!this.record) return '';
+      const b = this.basic;
+      const who = [`${b.grade || ''}${b.gender || ''}`, b.age ? `${b.age}岁` : ''].filter(Boolean);
+      return [this.record.name, ...who].filter(Boolean).join(' · ');
+    },
+
     /* ---------- 1 基本信息：原始档案（体检 / 体测） ---------- */
 
     /* 基本信息直接取原始档案的体检字段 */
@@ -441,13 +455,6 @@ createApp({
   },
 
   watch: {
-    /* 切换学生：载入已有结果或健康筛查结论，都没有就清空版面等待生成。
-       录入新档案时 selectedId 由代码设置，由该流程处理，这里跳过 */
-    selectedId(id) {
-      if (!id || this.generating) return;
-      if (this.hasData && this.rx.student_id === id) return;
-      this.onStudentChange();
-    },
     /* 切换周次时收起已钉住的动作详情弹层：它指向的那一周已经不显示了 */
     weekFilter() {
       this.closePop();
@@ -475,35 +482,43 @@ createApp({
       if (e.key === 'Escape' && this.refPop) this.closeRef();
     });
 
-    // 学生列表与已有结果清单都到位后再定位默认学生，
-    // 这样首个学生有已生成结果时能直接自动载入
-    const studentsReady = fetch('/api/v1/students')
-      .then((r) => r.json())
-      .then((list) => { this.students = list; })
-      .catch(() => {});
-
-    Promise.all([studentsReady, this.refreshCached()]).then(() => {
-      if (this.selectedId) return;
-      // 优先认领 URL 携带的学生（如从档案理解报告页返回），无参再退回首个学生
-      const wanted = new URLSearchParams(location.search).get('id');
-      const hit = wanted && this.students.find((s) => s.student_id === wanted);
-      this.selectedId = hit ? hit.student_id
-        : (this.students[0] && this.students[0].student_id) || '';
-    });
+    // 本页由首页带参数进入：?intake=1 录入档案，?id=学号 查看已有处方，再带 run=1 则立即生成
+    const params = new URLSearchParams(location.search);
+    const id = params.get('id') || '';
+    if (params.has('intake')) {
+      this.showForm = true;
+    } else if (!id) {
+      location.replace('/');
+    } else {
+      this.selectedId = id;
+      if (params.has('run')) {
+        // 地址里去掉 run：生成期间或之后刷新页面，载入的是留档结果，不会再生成一遍
+        this.setAddress(id);
+        this.generate();
+      } else {
+        this.loadSaved();
+      }
+    }
   },
 
   methods: {
-    /* ---------- 切换学生 / 预生成结果 ---------- */
+    /* ---------- 载入已有结果 ---------- */
 
-    /* 切换学生：载入已有的处方，没有留档就清空版面等待生成。
+    setAddress(studentId) {
+      history.replaceState(null, '', '/report?id=' + encodeURIComponent(studentId));
+    },
+
+    /* 载入这名学生已有的处方，没有留档就留着空白版面并提示回首页生成。
        健康筛查不通过的学生不会有处方，只显示筛查结论 */
-    async onStudentChange() {
-      // 报告版面挂在 v-if="!showForm" 下：先收起录入表单，结果才看得见
-      this.showForm = false;
+    async loadSaved() {
       this.resetState();
       try {
         const res = await fetch(`/api/v1/pregenerated/${this.selectedId}`);
-        if (res.status === 404) return;
+        if (res.status === 404) {
+          this.fetchRecord(this.selectedId);
+          this.genError = '这名学生还没有运动处方，请回到首页点「生成运动处方」。';
+          return;
+        }
         if (!res.ok) {
           this.genError = `载入失败：${(await res.json()).detail || res.status}`;
           return;
@@ -517,22 +532,11 @@ createApp({
         if (data.prescription) {
           this.applyResult(data.prescription);
         } else if (!data.screening) {
-          this.genError = '该学生的已有结果不含处方内容，可点「生成处方」生成';
+          this.genError = '这名学生的已有结果里没有运动处方，请回到首页点「生成运动处方」。';
         }
       } catch (err) {
         this.genError = `载入失败：${err}`;
       }
-    },
-
-    refreshCached() {
-      return fetch('/api/v1/pregenerated')
-        .then((r) => r.json())
-        .then((d) => {
-          const map = {};
-          (d.items || []).forEach((it) => { map[it.student_id] = it; });
-          this.cached = map;
-        })
-        .catch(() => {});
     },
 
     /* ---------- 实时生成 ---------- */
@@ -572,13 +576,13 @@ createApp({
 
     async generate() {
       if (!this.selectedId || this.generating) return;
-      // 报告版面挂在 v-if="!showForm" 下：先收起录入表单，结果才看得见
-      this.showForm = false;
       this.resetState();
       this.generating = true;
       this.stage = '正在读取健康档案…';
       try {
-        const record = await (await fetch(`/api/v1/students/${this.selectedId}`)).json();
+        const res = await fetch(`/api/v1/students/${this.selectedId}`);
+        if (!res.ok) throw new Error(`没有找到学号为 ${this.selectedId} 的档案`);
+        const record = await res.json();
         this.record = record;
         await this.streamGenerate(record);
       } catch (err) {
@@ -609,19 +613,11 @@ createApp({
         this.generating = false;
         this.stage = '';
         this.abortCtrl = null;
-        // 生成结果已在后端落盘：刷新 ★ 标记与「载入已有结果」按钮状态
-        this.refreshCached();
       }
     },
 
     stopGenerate() {
       if (this.abortCtrl) this.abortCtrl.abort();
-    },
-
-    /* 跳转到第一阶段（档案理解）的报告页，携带当前学生便于直接载入 */
-    openProfile() {
-      if (!this.selectedId) return;
-      location.href = '/profile?id=' + encodeURIComponent(this.selectedId);
     },
 
     /* 导出 PDF：收起浮层后走浏览器打印，对话框里选「存储为 PDF」。四周的课表在打印样式里全部展开。
@@ -692,12 +688,10 @@ createApp({
         this.formSaving = false;
       }
 
-      // 新档案已落盘：刷新下拉列表并选中，再直接走生成流程
-      fetch('/api/v1/students')
-        .then((r) => r.json())
-        .then((list) => { this.students = list; })
-        .catch(() => {});
+      // 新档案已落盘：地址换成它的学号（刷新页面时载入这份结果，而不是回到空表单），再直接走生成流程。
+      // 报告版面挂在 v-if="!showForm" 下，先收起录入表单，结果才看得见
       this.selectedId = saved.student_id;
+      this.setAddress(saved.student_id);
       this.showForm = false;
       this.resetState();
       this.record = saved;

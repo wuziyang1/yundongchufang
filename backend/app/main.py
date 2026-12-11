@@ -47,11 +47,15 @@ if FRONTEND_DIR.is_dir():
     _NO_CACHE = {"Cache-Control": "no-cache"}
 
     @app.get("/", include_in_schema=False)
+    def home() -> FileResponse:
+        """首页：选择学生档案，从这里进入录入档案、档案理解报告与处方生成。"""
+        return FileResponse(FRONTEND_DIR / "home.html", headers=_NO_CACHE)
+
     @app.get("/report", include_in_schema=False)
     def report() -> FileResponse:
         """运动处方报告页（纯 HTML 流式页面，自适应窗口宽度）。
 
-        作为默认入口：打开即呈现空白报告版式，选择档案生成后再填充内容。
+        由首页带参数进入：?id=学号 载入已有处方，再带 run=1 则立即生成，?intake=1 打开录入表单。
         """
         return FileResponse(FRONTEND_DIR / "report.html", headers=_NO_CACHE)
 

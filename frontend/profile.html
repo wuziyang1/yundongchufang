@@ -12,27 +12,16 @@
 <body>
 <div id="profile">
 
-  <!-- 工具条 -->
+  <!-- 换学生、生成档案理解报告、录入档案这些入口都在首页，这里只留与当前这份报告有关的操作 -->
   <div class="toolbar">
-    <select class="tb-select" v-model="selectedId" :disabled="generating">
-      <option value="" disabled>选择学生档案…</option>
-      <option v-for="s in students" :key="s.student_id" :value="s.student_id">
-        {{ cached[s.student_id] ? '★ ' : '' }}{{ s.name }} · {{ s.grade }}{{ s.gender }} · {{ s.age }}岁
-      </option>
-    </select>
-    <button class="tb-btn primary" v-if="!generating" :disabled="!selectedId" @click="generate">
-      生成档案理解报告
-    </button>
-    <button class="tb-btn danger" v-else @click="stopGenerate">■ 停止生成</button>
+    <a class="tb-btn" :href="homeHref">← 首页</a>
+    <span class="tb-title" v-if="toolbarTitle">{{ toolbarTitle }}</span>
+    <button class="tb-btn danger" v-if="generating" @click="stopGenerate">■ 停止生成</button>
     <button class="tb-btn" :class="{ active: aiOpen }" v-if="aiMessages.length || generating"
             @click="aiOpen = !aiOpen">AI 过程</button>
     <span class="tb-stage" v-if="generating">{{ stage }}</span>
     <span class="tb-stage" v-else-if="loading">正在载入…</span>
     <span class="tb-spacer"></span>
-    <button class="tb-btn accent" :class="{ active: showForm }" @click="showForm = !showForm">
-      ✎ 自行录入档案
-    </button>
-    <a class="tb-btn" :href="backHref">查看运动处方报告</a>
     <button class="tb-btn" :disabled="!hasData || generating" @click="exportPdf"
             title="把当前档案理解报告存为 PDF 文件：打印对话框里选择「存储为 PDF」">导出 PDF</button>
   </div>
@@ -62,125 +51,8 @@
     <p class="scr-foot">{{ screening.disclaimer }}</p>
   </div>
 
-  <!-- 自行录入档案 -->
-  <div class="form-panel" v-if="showForm">
-    <div class="fp-head">
-      <h3>自行录入健康档案</h3>
-      <p>带 * 为必填，其余可留空。提交后档案会保存为一份新的 JSON，并立即生成档案理解报告。</p>
-    </div>
-
-    <div class="fp-sec">
-      <h4>基本信息</h4>
-      <div class="fp-grid">
-        <label>姓名 *<input v-model.trim="form.name" placeholder="张三" /></label>
-        <label>性别 *
-          <select v-model="form.gender"><option>男</option><option>女</option></select>
-        </label>
-        <label>年龄 *<input v-model.trim="form.age" placeholder="14" /></label>
-        <label>年级<input v-model.trim="form.grade" placeholder="初二" /></label>
-        <label>身高（cm）*<input v-model.trim="form.height" placeholder="168.5" /></label>
-        <label>体重（kg）*<input v-model.trim="form.weight" placeholder="55.0" /></label>
-        <label>肺活量（ml）<input v-model.trim="form.fhl" placeholder="2600" /></label>
-      </div>
-    </div>
-
-    <div class="fp-sec">
-      <h4>体质测试成绩（选填）</h4>
-      <div class="fp-grid">
-        <label>50米跑（秒）<input v-model.trim="form.wsm" placeholder="8.9" /></label>
-        <label>立定跳远（cm）<input v-model.trim="form.ldty" placeholder="185" /></label>
-        <label>坐位体前屈（cm）<input v-model.trim="form.zwtqq" placeholder="12.5" /></label>
-        <label>一分钟跳绳（个）<input v-model.trim="form.yfzts" placeholder="150" /></label>
-        <label>50米×8往返跑·小学（秒）<input v-model.trim="form.wsmwfp" placeholder="105" /></label>
-        <label>1000米·男<input v-model.trim="form.yqm" placeholder="4分32秒" /></label>
-        <label>800米·女<input v-model.trim="form.bbm" placeholder="3分50秒" /></label>
-        <label>引体向上·男（个）<input v-model.trim="form.ytxs" placeholder="5" /></label>
-        <label>仰卧起坐·女（个/分）<input v-model.trim="form.ywqz" placeholder="38" /></label>
-      </div>
-    </div>
-
-    <div class="fp-sec">
-      <h4>运动前健康筛查</h4>
-      <p class="fp-note">请与监护人共同完成。「不清楚」与「没有」不是一回事，不了解的请选「不清楚」。六项均为「没有」才会生成运动处方。</p>
-      <div class="fp-grid">
-        <label class="w2" v-for="(q, i) in intake.questions" :key="q.key">{{ i + 1 }}. {{ q.text }}
-          <select v-model="form.screening[q.key]" :class="{ flagged: form.screening[q.key] !== '没有' }">
-            <option v-for="a in intake.answers" :key="a">{{ a }}</option>
-          </select>
-        </label>
-      </div>
-    </div>
-
-    <div class="fp-sec">
-      <h4>目标和已有运动</h4>
-      <div class="fp-grid">
-        <div class="fp-field w4">
-          <span>本周期最想改善什么？（最多 {{ intake.maxGoals }} 项）</span>
-          <div class="fp-chips">
-            <label v-for="g in intake.goals" :key="g"
-                   :class="{ on: form.goals.includes(g), off: goalsFull && !form.goals.includes(g) }">
-              <input type="checkbox" :value="g" v-model="form.goals"
-                     :disabled="goalsFull && !form.goals.includes(g)" />{{ g }}
-            </label>
-          </div>
-        </div>
-        <label>一周已有几节体育课？
-          <select v-model="form.pe_classes"><option v-for="n in intake.peClasses" :key="n">{{ n }}</option></select>
-        </label>
-        <label>课外已参加的运动<input v-model.trim="form.extracurricular" placeholder="不知道可填暂无信息" /></label>
-        <label>力量训练经历
-          <select v-model="form.strength_experience"><option v-for="s in intake.strength" :key="s">{{ s }}</option></select>
-        </label>
-        <label>孩子喜欢的运动<input v-model.trim="form.likes" placeholder="篮球、舞蹈、跳绳等" /></label>
-      </div>
-    </div>
-
-    <div class="fp-sec">
-      <h4>训练环境与时间</h4>
-      <div class="fp-grid">
-        <div class="fp-field w2">
-          <span>常用锻炼场景</span>
-          <div class="fp-chips">
-            <label v-for="s in intake.scenes" :key="s" :class="{ on: form.scenes.includes(s) }">
-              <input type="checkbox" :value="s" v-model="form.scenes" />{{ s }}
-            </label>
-          </div>
-        </div>
-        <label>家庭活动空间
-          <select v-model="form.space">
-            <option v-for="s in intake.spaces" :key="s.value" :value="s.value">{{ s.text }}</option>
-          </select>
-        </label>
-        <label>训练时谁陪同？
-          <select v-model="form.supervision"><option v-for="s in intake.supervision" :key="s">{{ s }}</option></select>
-        </label>
-        <div class="fp-field w2">
-          <span>可用器材</span>
-          <div class="fp-chips">
-            <label v-for="e in intake.equipment" :key="e" :class="{ on: form.equipment.includes(e) }">
-              <input type="checkbox" :value="e" v-model="form.equipment" />{{ e }}
-            </label>
-          </div>
-        </div>
-        <label class="w2">预计可训练时间<input v-model.trim="form.available_time" placeholder="周二学校30分钟；周六家庭30分钟" /></label>
-        <label>计划训练周期
-          <select v-model="form.weeks"><option v-for="w in intake.weeks" :key="w" :value="w">{{ w }} 周</option></select>
-        </label>
-      </div>
-    </div>
-
-    <div class="fp-foot">
-      <span class="fp-err" v-if="formError">{{ formError }}</span>
-      <span class="fp-spacer"></span>
-      <button class="tb-btn" @click="showForm = false">收起</button>
-      <button class="tb-btn primary" :disabled="formSaving || generating" @click="submitCustom">
-        {{ formSaving ? '保存中…' : '保存档案并生成报告' }}
-      </button>
-    </div>
-  </div>
-
-  <!-- 报告版式：录入档案时整体隐藏，避免两个界面上下叠放；无数据时整体降透明度呈现空白版式 -->
-  <div class="sheet-wrap" :class="{ pending: !hasData }" v-if="!showForm">
+  <!-- 报告版式：无数据时整体降透明度呈现空白版式 -->
+  <div class="sheet-wrap" :class="{ pending: !hasData }">
 
     <div class="sheet">
       <div class="sheet-inner">
@@ -323,7 +195,7 @@
       <button class="ai-close" @click="aiOpen = false">×</button>
     </div>
     <div class="ai-body" ref="aiBody">
-      <p class="ai-empty" v-if="!aiMessages.length">点击「生成档案理解报告」后，模型的实时输出会显示在这里。</p>
+      <p class="ai-empty" v-if="!aiMessages.length">生成档案理解报告时，模型的实时输出会显示在这里。</p>
       <template v-for="(m, i) in aiMessages" :key="i">
         <div class="ai-note" v-if="m.kind === 'note'">{{ m.text }}</div>
         <div class="ai-progress" v-else-if="m.kind === 'progress'">
@@ -341,7 +213,6 @@
 
 <script src="/static/sse.js?v=20261118"></script>
 <script src="/static/ai-panel.js?v=20261118"></script>
-<script src="/static/intake-form.js?v=20261201b"></script>
-<script src="/static/profile.js?v=20261201b"></script>
+<script src="/static/profile.js?v=20261211b"></script>
 </body>
 </html>

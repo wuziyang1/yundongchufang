@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#063b57" />
+  <title>运动处方生成</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/static/home.css?v=20261211g" />
+</head>
+<body>
+  <div class="home">
+    <svg class="home-track" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="0" cy="400" r="140" />
+        <circle cx="0" cy="400" r="180" />
+        <circle cx="0" cy="400" r="220" />
+        <circle cx="0" cy="400" r="260" />
+        <circle cx="0" cy="400" r="300" />
+        <circle cx="0" cy="400" r="340" />
+        <circle cx="0" cy="400" r="380" />
+        <path d="M99 301 268.7 131.3" />
+      </g>
+    </svg>
+
+    <div class="home-inner">
+      <section class="home-intro">
+        <img class="home-logo" src="/static/assets/logo.svg" alt="国家人工智能应用中试基地 教育领域基础教育方向" />
+        <h1>运动处方生成</h1>
+        <p class="home-lead"><span>依据学生的健康档案和体测成绩，</span><span>生成一人一策的四周运动处方。</span></p>
+        <ul class="home-points" aria-label="处方生成包含的内容">
+          <li>健康档案理解</li>
+          <li>运动前健康筛查</li>
+          <li>四周训练计划</li>
+          <li>动作风险提示</li>
+          <li>资料依据可查</li>
+        </ul>
+      </section>
+
+      <section class="home-card" aria-label="开始使用">
+        <div class="home-group">
+          <label class="home-legend" for="student">学生档案</label>
+          <select class="home-select" id="student" disabled>
+            <option value="">正在读取档案…</option>
+          </select>
+        </div>
+
+        <div class="home-actions">
+          <a class="home-action waiting" id="open-profile">
+            <span>查看档案理解报告</span>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="home-action waiting" id="generate-profile">
+            <span>生成档案理解报告</span>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="home-action waiting" id="open-prescription">
+            <span>查看运动处方</span>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="home-action waiting" id="generate-prescription">
+            <span>生成运动处方</span>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+        <p class="home-hint" id="home-hint" role="status"></p>
+
+        <div class="home-alt">
+          <span>列表里没有要用的档案？</span>
+          <a class="home-intake" href="/report?intake=1">录入档案</a>
+        </div>
+      </section>
+    </div>
+
+    <p class="home-note">运动处方由 AI 生成，仅供参考，不作为医疗诊断依据。执行中出现不适请立即停止并咨询专业人员。</p>
+  </div>
+
+  <script src="/static/home.js?v=20261211g"></script>
+</body>
+</html>

@@ -205,6 +205,7 @@ def list_saved_results() -> dict[str, Any]:
                 "student_id": student_id,
                 "name": data["name"],
                 "generated_at": data["generated_at"],
+                "has_profile": data["profile"] is not None,
                 "has_prescription": data["prescription"] is not None,
             }
         )
@@ -216,9 +217,7 @@ def get_saved_result(student_id: str) -> dict[str, Any]:
     """读取留档的画像与处方，连同健康筛查结论，不调用模型。"""
     data = _saved_view(student_id)
     if data is None:
-        raise HTTPException(
-            status_code=404, detail=f"{student_id} 还没有生成过结果，请点「生成处方」实时生成"
-        )
+        raise HTTPException(status_code=404, detail=f"{student_id} 还没有生成过结果")
     return data
 
 
