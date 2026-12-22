@@ -254,3 +254,17 @@ button.fitness-score {
 .health-observations dd { margin: 0; font-size: var(--fs-sm); color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
 .health-observations .wide { grid-column: 1 / -1; }
 @media screen and (max-width: 700px) { .health-observations dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 体检筛查标签与分数区保持相同的轻量视觉层次。 */
+.health-observations dd { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; }
+.vision-tag { border: 0; font-family: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; padding: 2px 7px; border-radius: 5px; font-size: var(--fs-xs); font-weight: 500; line-height: 1.5; white-space: nowrap; }
+.vision-tag.good { color: #137855; background: #e5f5ed; }
+.vision-tag.attention { color: #965515; background: #fff2df; }
+.vision-tag.low { color: #ad3c3c; background: #fceaea; }
+.vision-tag.neutral { color: #66758a; background: #eef2f6; }
+.fitness-stat .exam-policy { margin-top: 4px; line-height: 1.7; }
+
+.vision-tag:hover { filter: brightness(0.96); }
+.vision-tag:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.vision-sources { padding: 0 18px 16px; display: flex; flex-direction: column; gap: 7px; font-size: var(--fs-xs); }
+.vision-sources a { color: var(--blue); }

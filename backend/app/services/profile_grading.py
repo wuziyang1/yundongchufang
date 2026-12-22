@@ -55,9 +55,9 @@ def _rules(assessment: standards.Assessment) -> dict[str, dict[str, int]]:
 def beijing_exam(assessment: standards.Assessment) -> dict[str, Any] | None:
     """京教体艺〔2021〕31号：四、六、八年级体质健康考核，每次满分10分。
 
-    仅按当前完整国标总分测算。年龄推算的年级以及缺项数据均不作为正式赋分依据。
+    小学、初中均按当前完整国标总分测算，仅四、六、八年级统测计入中考。
     """
-    if assessment.grade_inferred or assessment.grade not in BEIJING_EXAM_GRADES:
+    if assessment.grade_inferred or assessment.grade not in (*standards.PRIMARY, *standards.SECONDARY[:3]):
         return None
     score = assessment.total
     if score is None:

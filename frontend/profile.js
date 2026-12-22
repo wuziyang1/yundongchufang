@@ -132,7 +132,11 @@ createApp({
         ['左眼视力', 'left_vision', 'ZYSL'], ['右眼视力', 'right_vision', 'YYSL'],
         ['左眼近视力', 'left_near_vision', 'ZYJSL'], ['右眼近视力', 'right_near_vision', 'YYJSL'],
         ['脊柱', 'spine', 'JZ'],
-      ].map(([label, key, raw]) => ({ label, value: String(this.basic[key] || exam[raw] || '').trim() || '未提供', wide: key === 'spine' }));
+      ].map(([label, key, raw]) => {
+        const value = String(this.basic[key] ?? exam[raw] ?? '').trim();
+        return { label, value: value || '未提供', ref: 'VISION_' + key, wide: key === 'spine',
+          evaluation: key === 'spine' ? null : ProfileRules.vision(value, key.includes('near'), this.basic.age ?? exam.NL) };
+      });
     },
     dims() { return this.profile.fitness_dimensions || []; },
     legacyDimensions() {
@@ -150,6 +154,14 @@ createApp({
     regenerateHref() { return `./profile?id=${encodeURIComponent(this.selectedId)}&run=1`; },
     overall() { return this.profile.overall || { strengths: [], weaknesses: [] }; },
     focus() { return this.profile.health_focus || []; },
+    showBeijingExam() {
+      const record = this.record || {};
+      const grade = this.basic.grade || (record.physical_exam || {}).SCHOOL_GRADE || (record.fitness_test || {}).NJ;
+      return ['primary', 'junior'].includes(ProfileRules.schoolStage(grade));
+    },
+    beijingScore() {
+      return ProfileRules.estimate(this.overall.score);
+    },
 
     /* 国标评分条目按编号索引（S1、S2…） */
     factMap() {
@@ -170,6 +182,17 @@ createApp({
     refCard() {
       const id = this.refPop;
       if (!id) return null;
+      if (id.startsWith('VISION_')) {
+        const row = this.observationRows.find(row => row.ref === id);
+        if (!row || !row.evaluation) return null;
+        return {
+          id: '视力',
+          title: row.label + ' · ' + row.value,
+          sub: [row.evaluation.scale, row.evaluation.label].filter(Boolean).join(' · '),
+          text: row.evaluation.basis,
+          sources: row.evaluation.sources,
+        };
+      }
       if (id === 'TOTAL') {
         const o = this.overall;
         return {
@@ -415,7 +438,8 @@ createApp({
     /* ---------- 依据卡片 ---------- */
 
     openRef(id) {
-      if (id === 'TOTAL' ? this.overall.score_basis : this.factMap[id]) this.refPop = id;
+      const vision = id.startsWith('VISION_') && this.observationRows.some(row => row.ref === id && row.evaluation);
+      if (vision || (id === 'TOTAL' ? this.overall.score_basis : this.factMap[id])) this.refPop = id;
     },
     closeRef() { this.refPop = null; },
 

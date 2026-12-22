@@ -7,7 +7,7 @@
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/marked@12.0.2/marked.min.js"></script>
 <link rel="stylesheet" href="./static/report.css?v=20261201k" />
-<link rel="stylesheet" href="./static/profile.css?v=20261222h" />
+<link rel="stylesheet" href="./static/profile.css?v=20261222r4" />
 </head>
 <body>
 <div id="profile">
@@ -80,9 +80,9 @@
         </div>
       </header>
 
-      <!-- 1 基础评价 -->
+      <!-- 1 体检评价 -->
       <section class="sec">
-        <div class="sec-head blue"><i>1</i><h3>基础评价</h3></div>
+        <div class="sec-head blue"><i>1</i><h3>体检评价</h3></div>
         <div class="sec-body boxed info-box">
           <div class="info-grid">
             <div class="f"><label>姓&nbsp;&nbsp;&nbsp;&nbsp;名</label><u>{{ profile.name || '—' }}</u></div>
@@ -100,7 +100,7 @@
           <div class="health-observations">
             <h4>视力与脊柱</h4>
             <dl>
-              <div v-for="row in observationRows" :key="row.label" :class="{ wide: row.wide }"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+              <div v-for="row in observationRows" :key="row.label" :class="{ wide: row.wide }"><dt>{{ row.label }}</dt><dd>{{ row.value }}<button type="button" v-if="row.evaluation && row.value !== '未提供'" class="vision-tag" :class="row.evaluation.tone" @click="openRef(row.ref)" :aria-label="row.label + '，' + row.evaluation.label + '，查看依据'">{{ row.evaluation.label }}</button></dd></div>
             </dl>
           </div>
         </div>
@@ -110,35 +110,7 @@
       <section class="sec">
         <div class="sec-head green"><i>2</i><h3>体质健康评价</h3></div>
         <div class="sec-body">
-          <div class="fitness-summary" v-if="hasData && !legacyDimensions">
-            <div class="fitness-stat">
-              <span>国标体质综合得分</span>
-              <button type="button" class="fitness-score" v-if="overall.score_basis && !(overall.score_items || []).length" @click="openRef('TOTAL')">
-                {{ overall.score != null ? overall.score + ' 分' : '数据不足' }}
-              </button>
-              <strong class="fitness-score" v-else>{{ overall.score != null ? overall.score + ' 分' : '数据不足' }}</strong>
-              <small v-if="overall.score != null">{{ overall.level }}</small>
-            </div>
-            <div class="fitness-stat" v-if="overall.beijing_exam">
-              <span>北京中考体质健康赋分测算</span>
-              <strong class="fitness-score">{{ overall.beijing_exam.score != null ? overall.beijing_exam.score + ' / 10 分' : '数据不足' }}</strong>
-              <small v-if="overall.beijing_exam.score != null">距满分 {{ 10 - overall.beijing_exam.score }} 分（国标达到 80 分即可满分）</small>
-              <small><a href="https://jw.beijing.gov.cn/xxgk/2024zcwj/2024xzgfwj/202407/W020240709616267682031.pdf#page=2" target="_blank" rel="noopener noreferrer">赋分依据</a> · 以官方统测为准</small>
-            </div>
-          </div>
-          <div v-if="(overall.score_items || []).length" class="fitness-composition">
-            <div class="score-chart-heading">
-              <strong>国标标准分构成</strong>
-              <span v-if="overall.score != null" class="composition-formula">标准分 <b>{{ formatNumber(overall.standard_score) }}</b> + 附加分 <b>{{ formatNumber(overall.bonus || 0) }}</b> = 学年总分 <b>{{ formatNumber(overall.score) }}</b></span>
-              <span v-else>必测项目缺测，暂不计算学年总分</span>
-            </div>
-            <p class="composition-caption">宽度为国标权重，高度为单项得分</p>
-            <score-area-chart :items="overall.score_items"></score-area-chart>
-            <p class="composition-caption" v-if="overall.score_source">{{ overall.score_source }}</p>
-            <p class="composition-caption" v-if="(profile.assessment_notes || []).length">{{ profile.assessment_notes.join('；') }}</p>
-          </div>
           <p class="dim-legacy" v-if="legacyDimensions">当前为旧版画像。<a :href="regenerateHref">重新生成</a>后可查看最新体质健康评价。</p>
-          <p class="dimension-caption" v-if="dims.length">分段宽度表示权重，蓝色填充表示单项得分</p>
           <div class="dim-group" :class="{ 'dim-group-legacy': !group.name }" v-for="group in dimGroups" :key="group.name">
             <h4 class="dim-group-title" v-if="group.name">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="group.icon" /></svg>
@@ -163,9 +135,44 @@
         </div>
       </section>
 
-      <!-- 3 综合评价 -->
+      <!-- 3 综合得分与赋分测算 -->
       <section class="sec">
-        <div class="sec-head blue"><i>3</i><h3>综合评价</h3>
+        <div class="sec-head green"><i>3</i><h3>综合得分与赋分测算</h3></div>
+        <div class="sec-body">
+          <div class="fitness-summary" v-if="hasData">
+            <div class="fitness-stat">
+              <span>国标体质综合得分</span>
+              <button type="button" class="fitness-score" v-if="overall.score_basis && !(overall.score_items || []).length" @click="openRef('TOTAL')">
+                {{ overall.score != null ? overall.score + ' 分' : '数据不足' }}
+              </button>
+              <strong class="fitness-score" v-else>{{ overall.score != null ? overall.score + ' 分' : '数据不足' }}</strong>
+              <small v-if="overall.score != null">{{ overall.level }}</small>
+            </div>
+            <div class="fitness-stat" v-if="showBeijingExam">
+              <span>北京中考体质健康赋分测算</span>
+              <strong class="fitness-score">{{ beijingScore != null ? beijingScore + ' / 10 分' : '数据不足' }}</strong>
+              <small v-if="beijingScore != null">距满分 {{ 10 - beijingScore }} 分（国标达到 80 分即可满分）</small>
+              <small class="exam-policy">仅四、六、八年级统测成绩计入中考，其余年级为当前成绩参考测算。</small>
+              <small><a href="https://jw.beijing.gov.cn/xxgk/2024zcwj/2024xzgfwj/202407/W020240709616267682031.pdf#page=2" target="_blank" rel="noopener noreferrer">赋分依据</a> · 以官方统测为准</small>
+            </div>
+          </div>
+          <div v-if="(overall.score_items || []).length" class="fitness-composition">
+            <div class="score-chart-heading">
+              <strong>国标标准分构成</strong>
+              <span v-if="overall.score != null" class="composition-formula">标准分 <b>{{ formatNumber(overall.standard_score) }}</b> + 附加分 <b>{{ formatNumber(overall.bonus || 0) }}</b> = 学年总分 <b>{{ formatNumber(overall.score) }}</b></span>
+              <span v-else>必测项目缺测，暂不计算学年总分</span>
+            </div>
+            <p class="composition-caption">宽度为国标权重，高度为单项得分</p>
+            <score-area-chart :items="overall.score_items"></score-area-chart>
+            <p class="composition-caption" v-if="overall.score_source">{{ overall.score_source }}</p>
+            <p class="composition-caption" v-if="(profile.assessment_notes || []).length">{{ profile.assessment_notes.join('；') }}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 综合评价 -->
+      <section class="sec">
+        <div class="sec-head blue"><i>4</i><h3>综合评价</h3>
           <button type="button" class="sec-note" v-if="overallNote && overall.score_basis && !(overall.score_items || []).length"
                   @click="openRef('TOTAL')">{{ overallNote }}</button>
           <span class="sec-note" v-else-if="overallNote">{{ overallNote }}</span>
@@ -188,9 +195,9 @@
         </div>
       </section>
 
-      <!-- 4 健康关注点 -->
+      <!-- 5 健康关注点 -->
       <section class="sec">
-        <div class="sec-head orange"><i>4</i><h3>健康关注点</h3></div>
+        <div class="sec-head orange"><i>5</i><h3>健康关注点</h3></div>
         <div class="sec-body">
           <div class="focus-grid">
             <div class="focus-card" v-for="f in focus" :key="f.item">
@@ -225,6 +232,9 @@
         <button class="mp-close" type="button" @click="closeRef" aria-label="关闭">×</button>
       </div>
       <div class="ev-body">{{ refCard.text }}</div>
+      <div class="vision-sources" v-if="refCard.sources">
+        <a v-for="source in refCard.sources" :key="source.url" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>
+      </div>
     </div>
   </div>
 
@@ -255,6 +265,7 @@
 
 <script src="./static/sse.js?v=20261118"></script>
 <script src="./static/ai-panel.js?v=20261118"></script>
-<script src="./static/profile.js?v=20261222h"></script>
+<script src="./static/profile-rules.js?v=20261222r4"></script>
+<script src="./static/profile.js?v=20261222r4"></script>
 </body>
 </html>

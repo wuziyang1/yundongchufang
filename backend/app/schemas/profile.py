@@ -87,7 +87,7 @@ class OverallEvaluation(BaseModel):
     score_basis: str = ""  # 总分的算式，或不能计算的原因
     score_source: str = ""  # 权重表出处
     score_items: list[ScoreItem] = Field(default_factory=list)  # 国标总分的单项计分明细
-    beijing_exam: BeijingExamEstimate | None = None  # 仅四、六、八年级显示
+    beijing_exam: BeijingExamEstimate | None = None  # 小学、初中参考测算，正式计分仅四、六、八年级统测
     summary: str = ""
     strengths: list[str] = Field(default_factory=list)
     weaknesses: list[Weakness] = Field(default_factory=list)
