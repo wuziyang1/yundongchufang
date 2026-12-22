@@ -363,12 +363,25 @@ def _assemble_entries(chunks: list[Chunk], prefix: str) -> list[Chunk]:
 
     vocabulary = equipment_vocabulary([(chunk.headings, chunk.content) for chunk in entries])
     seen: dict[str, int] = {}
+    previous: tuple[tuple[str, ...], int] | None = None  # 上一个练习所在的小节与它的编号
+    restarted: set[tuple[str, ...]] = set()  # 编号从小重新开始的小节
     for chunk in entries:
         chunk.meta = build_meta(chunk.headings, chunk.content, prefix, vocabulary)
         code = chunk.meta["code"]
+        section, number = chunk.headings[:-1], chunk.meta["no"]
+        # 新小节的头一个练习，编号比上一小节末尾的还小：这个小节的编号是从头排的
+        # （「一、力量练习」「二、速度练习」各有各的练习 1），是原书的编法，不是扫描件把编号认错了
+        if previous is not None and previous[0] != section and number <= previous[1]:
+            restarted.add(section)
         seen[code] = seen.get(code, 0) + 1
         if seen[code] > 1:
-            # 扫描件把编号识别重了：后出现的加后缀，保证动作编号在文档内唯一
-            chunk.meta["code"] = f"{code}{chr(ord('A') + seen[code] - 1)}"
-            logger.warning("    动作编号 %s 重复出现（第 %d 页），改记为 %s", code, chunk.page_start, chunk.meta["code"])
+            # 同一个编号只给后出现的加后缀，保证动作编号在文档内唯一
+            chunk.meta["code"] = f"{code}{chr(ord('A') + seen[code] - 2)}"
+            if section not in restarted:
+                logger.warning(
+                    "    动作编号 %s 重复出现（第 %d 页），改记为 %s", code, chunk.page_start, chunk.meta["code"]
+                )
+        previous = (section, number)
+    if restarted:
+        logger.info("    %d 个小节的动作编号从头开始，重复的编号给后出现的加了字母后缀", len(restarted))
     return result

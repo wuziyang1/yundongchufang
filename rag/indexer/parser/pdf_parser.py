@@ -40,6 +40,13 @@ _SCANNED_MIN_IMAGE_COVERAGE = 0.3
 _MARGIN_RATIO = 0.10
 _MARGIN_MIN = 62
 _MIN_REPEATS = 3
+# 页边区域之外的页眉页脚（未裁边的扫描件书页比扫描幅面小，页眉离页面上下边缘很远）：按「同一位置反复出现」找，
+# 见 _running_lines
+_RUNNING_BAND = 16.0  # 纵向位置相差不超过这么多 pt 算同一处（同一行页眉各页也会差上十来个点）
+_RUNNING_SHARE = 0.5  # 这一处的出现次数不少于该文字在同奇偶各页出现次数的一半
+_RUNNING_COVERAGE = 0.4  # 首尾页码之间同奇偶的页，至少这么多在这个位置上有它（部分扉页、横排的表格页没有页眉）
+_RUNNING_DEPTH = 3  # 只看每页最上面、最下面的几行
+_RUNNING_GAP = 0.8  # 与正文之间的空白至少这么多个行高
 
 # 行高低于正文行高这一比例的视为小字号（脚注、作者单位）
 _MINOR_RATIO = 0.85
@@ -51,11 +58,24 @@ _CAPTION_GAP = 36
 _CAPTION_MAX_LEN = 120
 
 _HAS_CONTENT_RE = re.compile(r"[0-9A-Za-z一-鿿]")
+_HAS_HAN_RE = re.compile(r"[一-鿿]")
 # 目录条目：短行，以「／页码」或「……」「……页码」「……(页码)」结尾，如「（二）基本理念／2」「八、来回奔跑测试……(202)」
 _TOC_ENTRY_RE = re.compile(r"(?:[／/]\s*\d{1,3}|(?:…+|\.{3,}|·{3,})\s*[(（]?\s*\d{0,3}\s*[)）]?)$")
 _REFERENCE_TITLES = {"references", "reference", "参考文献"}
 
 _HEADING_MAX_LEN = 40
+# 标题里不会有的标点：句号、分号（问号可以有，如「什么是身体活动?」）
+_HEADING_EXCLUDED_RE = re.compile(r"[。；]")
+# 大字标题（章名）：行高至少是正文行高（_display_base）的这么多倍。折成两行的章名、单独一行的章号都是这个字号。
+# 有的书章名只比正文大一两号（四号对小四，1.33 倍），要留出识别框高低的余量
+_DISPLAY = 1.2
+_DISPLAY_BASE_MIN_CHARS = 20  # 写满了的正文行至少这么长，只用它们量正文行高
+_DISPLAY_BASE_MIN_LINES = 5
+# 只有章号的标题行：「第2章」「第三部分」「附录」后面接章名时留一个空格
+_BARE_CHAPTER_RE = re.compile(r"^(?:第[一二三四五六七八九十百零\d]+[篇章部分节]|附\s*录)$")
+# 一行到此为止，下一行不是接着这一行的句子
+_LINE_END_RE = re.compile(r"[。！？；：!?;:.]$")
+_INDENT_MAX = 2.5  # 段首缩进不超过这么多个行高；更深的是居中的标题行
 _HEADING_PATTERNS = [
     (1, re.compile(r"^第[一二三四五六七八九十百零\d]+[篇章部分]")),
     (1, re.compile(r"^附\s*录\s*[\d一二三四五六七八九十]*(?:\s|$)")),
@@ -103,9 +123,11 @@ _SENTENCE_END_RE = re.compile(r"[。！？；!?;]")
 
 def heading_level(text: str, *, allow_caps: bool = True, rules: DocRules = _NO_RULES) -> int:
     """章节标题的层级（1 最高）；不是标题返回 0。"""
-    if len(text) > _HEADING_MAX_LEN:
+    # 标题里不会有的标点：句号、分号（问号可以有，如「什么是身体活动?」）
+    if len(text) > _HEADING_MAX_LEN or _HEADING_EXCLUDED_RE.search(text):
         return 0
-    if level := rules.heading_level(text):
+    level = rules.heading_level(text)
+    if level is not None:  # 登记过层级 0 的是明确不算标题的行，不再套用通用规则
         return level
     for level, pattern in _HEADING_PATTERNS:
         if pattern.match(text):
@@ -125,6 +147,9 @@ class _Page:
     width: float
     height: float
     items: list[Item]
+    # 栏与栏之间空白的位置。分栏排版的扫描页由 OCR 找出（doc_rules.toml 的 columns）；None 表示没有给出，
+    # 阅读顺序自己找（文字层；不分栏的扫描页的行已经拼成整行，找不到栏）
+    gutters: list[float] | None = None
 
 
 @dataclass
@@ -156,10 +181,16 @@ class PDFParser:
                     if self._ocr is None:
                         skipped_scans += 1
                         continue
-                    items, method = self._ocr.recognize(page, doc_md5), "ocr"
+                    items, found, turned = self._ocr.recognize(page, doc_md5, columns=rules.columns)
+                    # 不分栏的扫描页行已拼成整行，阅读顺序照旧自己判断
+                    gutters = found if rules.columns > 1 else None
+                    method = "ocr"
                 else:
-                    items, method = _text_layer_items(page), "text"
-                pages.append(_Page(number, method, page.rect.width, page.rect.height, items))
+                    items, method, gutters, turned = _text_layer_items(page), "text", None, False
+                width, height = page.rect.width, page.rect.height
+                if turned:  # 转了 90° 印的表格页：识别出的行在转正后的坐标系里
+                    width, height = height, width
+                pages.append(_Page(number, method, width, height, items, gutters))
                 if number % 25 == 0 and number < page_count:
                     logger.info("    已解析 %d/%d 页", number, page_count)
 
@@ -237,7 +268,10 @@ def _drop_noise_items(page: _Page, rules: DocRules) -> None:
     kept = []
     for item in page.items:
         if not item.is_table:
-            if _RUNNING_HEADER_RE.match(item.text) or rules.drops_line(item.text):
+            # 页码交给页眉页脚的规则处理：贴边的纯数字行到了 _edge_run 里再丢，它可能是同一行页眉唯一的线索
+            if _RUNNING_HEADER_RE.match(item.text) or (
+                not is_page_number(item.text) and rules.drops_line(item.text)
+            ):
                 continue
             # 扫描页插图里的「TEEEE」「A→ D → C」「20m」之类：不含汉字的短行
             if (
@@ -247,7 +281,41 @@ def _drop_noise_items(page: _Page, rules: DocRules) -> None:
             ):
                 continue
         kept.append(item)
-    page.items = kept
+    page.items = _drop_vertical_runs(kept)
+
+
+# 插图里竖排的文字被逐字识别：一列单字的行（连续这么多行以上，上下相邻、左右对齐）。两三个字的竖排标题
+# （坐标系图里的「递进关系」）不动
+_VERTICAL_RUN_MIN = 5
+_VERTICAL_ALIGN = 4.0
+_VERTICAL_GAP = 1.5
+
+
+def _drop_vertical_runs(items: list[Item]) -> list[Item]:
+    """去掉插图里竖排的文字（纵轴标签、竖排的表注）：文字层里是逐字一行、上下相邻、左右对齐的一列单字行。
+
+    正文折行剩下的单个字（「使」+「用」、「此」+「外，…」）只是一行，不会连成一列，不受影响。
+    """
+    columns: dict[float, list[Item]] = {}
+    for item in items:
+        if not item.is_table and len(item.text) == 1 and is_han(item.text):
+            key = next((x for x in columns if abs(x - item.x0) <= _VERTICAL_ALIGN), item.x0)
+            columns.setdefault(key, []).append(item)
+
+    drop: set[int] = set()
+    for column in columns.values():
+        run: list[Item] = []
+        for member in sorted(column, key=lambda item: item.y0) + [None]:  # type: ignore[list-item]
+            if member is not None and (
+                not run
+                or -0.5 <= member.y0 - run[-1].y1 <= _VERTICAL_GAP * max(member.unit_height, run[-1].unit_height)
+            ):
+                run.append(member)
+                continue
+            if len(run) >= _VERTICAL_RUN_MIN:
+                drop.update(id(one) for one in run)
+            run = [] if member is None else [member]
+    return [item for item in items if id(item) not in drop]
 
 
 # ---------------------------------------------------------------------------
@@ -784,6 +852,11 @@ def _take_caption(items: list[Item], table_rect: pymupdf.Rect) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _text_key(text: str) -> str:
+    """去掉数字与空白后的文字：页码各页不同，页眉页脚的文字各页相同。"""
+    return re.sub(r"[\d\s]+", "", text)
+
+
 def _margin_key(item: Item, page: _Page) -> str | None:
     # 表题（「表2-1 …」「续表」）出现在页面顶部时也不是页眉，只是各页的表题去掉数字后可能雷同
     if item.is_table or _TABLE_CAPTION_RE.match(item.text):
@@ -795,24 +868,193 @@ def _margin_key(item: Item, page: _Page) -> str | None:
         zone = "bottom"
     else:
         return None
-    return zone + ":" + re.sub(r"[\d\s]+", "", item.text)
+    return zone + ":" + _text_key(item.text)
 
 
 def _strip_page_furniture(pages: list[_Page]) -> None:
     counts: Counter[str] = Counter()
     for page in pages:
         counts.update({key for item in page.items if (key := _margin_key(item, page))})
+    offset = _folio_offset(pages)
 
     for page in pages:
         kept = []
         for item in page.items:
             key = _margin_key(item, page)
             if key is not None and (
-                is_page_number(item.text) or key.endswith(":") or counts[key] >= _MIN_REPEATS
+                is_page_number(item.text)
+                or key.endswith(":")
+                or counts[key] >= _MIN_REPEATS
+                or _is_folio_row(item, page, offset)
             ):
                 continue
             kept.append(item)
-        page.items = kept
+        page.items = _drop_folio_neighbours(kept, page)
+
+    # 页边区域之外还有漏网的（未裁边的扫描件）：按同一位置反复出现再找一遍
+    running = _running_lines(pages)
+    for page in pages:
+        lines = _sort_lines([item for item in page.items if not item.is_table])
+        heights = [item.unit_height for item in lines]
+        gap = _RUNNING_GAP * (statistics.median(heights) if heights else 12.0)
+        drop = {id(item) for top in (True, False) for item in _edge_run(lines, running, gap, top=top)}
+        if drop:
+            page.items = [item for item in page.items if id(item) not in drop]
+
+
+def _folio_offset(pages: list[_Page]) -> int | None:
+    """页码与 PDF 页码之差（页码 = PDF 页码 − 差），由页边区域里的页码统计，至少 _MIN_REPEATS 页一致才采信。
+
+    页码单独一行的（「005」「·10·」）和与 running title 拼在一行的（「第4章 自由重量 39」「40 第二部分」）都算，
+    有的书页码全都与 running title 拼在一起。
+    """
+    votes: Counter[int] = Counter()
+    for page in pages:
+        numbers = []
+        for item in page.items:
+            if item.is_table or not _margin_key(item, page):
+                continue
+            if is_page_number(item.text):
+                numbers.append(int(re.sub(r"\D", "", item.text)))
+                continue
+            match = _FOLIO_LAST_RE.match(item.text) or _FOLIO_FIRST_RE.match(item.text)
+            if match:
+                numbers.append(int(match["page"]))
+        if len(numbers) == 1:
+            votes[page.number - numbers[0]] += 1
+    common = votes.most_common(1)
+    return common[0][0] if common and common[0][1] >= _MIN_REPEATS else None
+
+
+# 页码与 running title 拼在一行：「第一节运动损伤的特点与分类 003」「第1章 准备训练 5」「002 第一章 运动损伤概述」
+_FOLIO_LAST_RE = re.compile(r"^(?P<title>.+?)\s*(?P<page>\d{1,4})[\s\-—–·•.。°]*$")
+_FOLIO_FIRST_RE = re.compile(r"^[\s\-—–·•.。°]*(?P<page>\d{1,4})[\s\-—–·•.。°]*(?P<title>\D.*)$")
+_FOLIO_ROW_MAX = 60  # running title 的长度上限
+_FOLIO_NEAR = 0.8  # 与页码的纵向距离不超过这么多个行高算并排
+
+
+def _is_folio_row(item: Item, page: _Page, offset: int | None) -> bool:
+    """页码与 running title 拼成了一行：以本页页码开头或结尾，其余是不带句末标点的短文字。
+
+    小节只占一两页时，页脚里的节名重复不到 _MIN_REPEATS 次，光靠重复次数认不出来。
+    """
+    if offset is None:
+        return False
+    for pattern in (_FOLIO_LAST_RE, _FOLIO_FIRST_RE):
+        match = pattern.match(item.text)
+        title = match["title"].strip() if match else ""
+        if title and int(match["page"]) == page.number - offset:
+            return not _SENTENCE_END_RE.search(title)
+    return False
+
+
+def _drop_folio_neighbours(items: list[Item], page: _Page) -> list[Item]:
+    """与页码并排的 running title（「005」和「第二节运动损伤的原因」差着 2pt，被认成了两行）。
+
+    页边区域里离页码不超过 _FOLIO_NEAR 个行高、不带句末标点的短行一并去掉。
+    """
+    lines = [item for item in items if not item.is_table]
+    folios = [item for item in lines if _margin_key(item, page) and is_page_number(item.text)]
+    if not folios:
+        return items
+    heights = [item.unit_height for item in lines if len(item.text) >= 2]
+    near = _FOLIO_NEAR * (statistics.median(heights) if heights else 12.0)
+    drop: set[int] = set()
+    for item in lines:
+        if (
+            not is_page_number(item.text)
+            and _margin_key(item, page)
+            and len(item.text) <= _FOLIO_ROW_MAX
+            and not _SENTENCE_END_RE.search(item.text)
+            and any(abs((item.y0 + item.y1) - (folio.y0 + folio.y1)) <= 2 * near for folio in folios)
+        ):
+            drop.add(id(item))
+    return [item for item in items if id(item) not in drop]
+
+
+def _running_lines(pages: list[_Page]) -> set[int]:
+    """页边区域之外重复出现的页眉、页脚（未裁边的扫描件书页比扫描幅面小，页眉离页面上下边缘很远），
+    返回这些行的 id()。只看每页最上面、最下面的几行，同时满足下列条件的才算：
+
+    - 同样的文字（去掉数字）在奇数页或偶数页的同一位置（纵向相差不超过 _RUNNING_BAND）出现在至少 _MIN_REPEATS 页；
+    - 这一处的出现次数不少于该文字在同奇偶各页出现次数的一半 —— 「三、处理原则」这样的小标题也会在好几页的页首出现，
+      但全书有几十处，不算。只与同奇偶的页比：不少书奇数页排章名、偶数页排部分名，章名页脚「第4章 …」
+      的「第章」在偶数页上一处也没有；
+    - 覆盖是连续的：首尾页码之间同奇偶的页，至少 _RUNNING_COVERAGE 在这个位置上有它。
+    """
+    total: Counter[tuple[int, str], int] = Counter()
+    edges: dict[tuple[int, str, str], list[tuple[int, int, float]]] = {}  # (奇偶, 页首/页末, 文字) → [(行, 页码, 纵向中心)]
+    for page in pages:
+        lines = [item for item in page.items if not item.is_table]
+        for item in lines:
+            total[(page.number % 2, _text_key(item.text))] += 1
+        ordered = _sort_lines(lines)
+        for side, window in (("top", ordered[:_RUNNING_DEPTH]), ("bottom", ordered[-_RUNNING_DEPTH:])):
+            for item in window:
+                key = _text_key(item.text)
+                # 表题、续表标记在各页表格上方反复出现，但说的是表格而不是这一页（「续表」要留着给续上的表格当表题）；
+                # 纯页码没有文字，只看位置是否一致
+                if _TABLE_CAPTION_RE.match(item.text) or _CONTINUED_RE.match(item.text):
+                    continue
+                if key or is_page_number(item.text):
+                    edges.setdefault((page.number % 2, side, key), []).append(
+                        (id(item), page.number, (item.y0 + item.y1) / 2)
+                    )
+
+    found: set[int] = set()
+    for (parity, _, key), members in edges.items():
+        found |= _position_band(members, total[(parity, key)] * _RUNNING_SHARE if key else 0)
+    return found
+
+
+def _position_band(members: list[tuple[int, int, float]], share: float) -> set[int]:
+    """members：(行 id, 页码, 纵向中心)。找一个宽度不超过 _RUNNING_BAND 的纵向区间，区间内的页码最多；
+    不少于 _MIN_REPEATS 页、行数不少于 share、覆盖连续时，返回区间内各行的 id。"""
+    members = sorted(members, key=lambda member: member[2])
+    best: list[tuple[int, int, float]] = []
+    for start, member in enumerate(members):
+        window = members[start:]
+        while window[-1][2] > member[2] + _RUNNING_BAND:
+            window.pop()
+        if len({page for _, page, _ in window}) > len({page for _, page, _ in best}):
+            best = window
+    spread = {page for _, page, _ in best}
+    if not best:
+        return set()
+    covered = (max(spread) - min(spread)) // 2 + 1  # 首尾之间同奇偶的页数
+    if len(spread) >= _MIN_REPEATS and len(best) >= share and len(spread) >= _RUNNING_COVERAGE * covered:
+        return {identity for identity, _, _ in best}
+    return set()
+
+
+def _edge_run(lines: list[Item], running: set[int], gap: float, *, top: bool) -> list[Item]:
+    """页面最上面（top）或最下面连续命中页眉（页脚）的视觉行。
+
+    按视觉行判断，行里有一块命中就算整行：页眉常被拆成几块（「第1 章」「成长和成熟对身体活动能力的影响」
+    和页码），章号那一块全书有几十种写法，靠重复次数认不出来。
+
+    它们与内侧正文之间的空白不到 gap 时一行都不算：紧挨着正文的是小标题（「一、损伤机制」也在好几页的第一行），
+    页眉、页脚与正文之间隔着明显大于行距的空白。
+    """
+    rows = _group_lines(lines)
+    order = rows if top else rows[::-1]
+    taken = 0
+    for row in order:
+        if not any(id(item) in running for item in row):
+            break
+        taken += 1
+    if not taken:
+        return []
+    if taken < len(order):
+        inner, rest = order[taken - 1], order[taken]
+        space = (
+            min(item.y0 for item in rest) - max(item.y1 for item in inner)
+            if top
+            else min(item.y0 for item in inner) - max(item.y1 for item in rest)
+        )
+        if space < gap:
+            return []
+    return [item for row in order[:taken] for item in row]
 
 
 # ---------------------------------------------------------------------------
@@ -852,14 +1094,19 @@ def _find_gutters(items: list[Item], width: float) -> list[float]:
     return gutters
 
 
-def _reading_order(items: list[Item], width: float) -> list[tuple[Item, str]]:
+def _reading_order(
+    items: list[Item], width: float, gutters: list[float] | None = None
+) -> list[tuple[Item, str]]:
     """返回 (内容块, 所在栏)。栏：C0/C1/… 从左到右各栏 / F 通栏或单栏 / M 小字号脚注。
 
     分栏页按「通栏块分隔出的区段」排序：每个区段从左到右逐栏读完。脚注统一排在本页最后。
+    gutters 是已知的栏间空白位置；没有给出时在这里找。
     """
     main = [item for item in items if not item.minor]
     minor = _sort_lines([item for item in items if item.minor])
-    gutters = _find_gutters(main, width)
+    given = gutters is not None
+    if gutters is None:
+        gutters = _find_gutters(main, width)
 
     if not gutters:
         ordered = [(item, "F") for item in _sort_lines(main)]
@@ -869,6 +1116,10 @@ def _reading_order(items: list[Item], width: float) -> list[tuple[Item, str]]:
         if any(item.x0 < g - 2 and item.x1 > g + 2 for g in gutters):
             return None  # 跨栏
         return sum(1 for g in gutters if item.x0 >= g - 2)
+
+    # 分栏的扫描页，两栏正文开始之前的内容（章号在右上、章名在左下的章名页）按通栏读、自上而下，
+    # 不按「先左栏后右栏」排 —— 否则章号会排到左栏正文之后
+    head = _above_columns(main, column) if given else set()
 
     ordered: list[tuple[Item, str]] = []
     band: dict[int, list[Item]] = {}
@@ -880,13 +1131,26 @@ def _reading_order(items: list[Item], width: float) -> list[tuple[Item, str]]:
 
     for item in sorted(main, key=lambda i: (i.y0, i.x0)):
         col = column(item)
-        if col is None:
+        if col is None or id(item) in head:
             close_band()
             ordered.append((item, "F"))
         else:
             band.setdefault(col, []).append(item)
     close_band()
     return ordered + [(item, "M") for item in minor]
+
+
+def _above_columns(items: list[Item], column) -> set[int]:
+    """第一个两栏都有内容的视觉行之上的内容块；没有这样的行时是全部内容。
+
+    横跨两栏的一行（通栏的章名）不算：它下面的章名第二行可能只落在左栏里，仍是页首的内容。
+    """
+    for line in _group_lines(items):
+        columns = {column(item) for item in line} - {None}
+        if len(columns) >= 2:
+            top = min(item.y0 for item in line)
+            return {id(item) for item in items if (item.y0 + item.y1) / 2 < top}
+    return {id(item) for item in items}
 
 
 def _quantile(values: list[float], q: float) -> float:
@@ -904,6 +1168,57 @@ def _column_bounds(ordered: list[tuple[Item, str]]) -> dict[str, tuple[float, fl
         col: (_quantile([i.x0 for i in group], 0.1), _quantile([i.x1 for i in group], 0.8))
         for col, group in columns.items()
     }
+
+
+def _continues_line(
+    prev: tuple[Item, str],
+    current: tuple[Item, str],
+    bounds: dict[str, tuple[float, float]],
+    line_height: float,
+    *,
+    across: bool = False,
+) -> bool:
+    """当前行是上一行折下来的后半句：上一行顶格写满了，末尾又没有句末标点。这样的行不是章节标题。
+
+    across：分栏页里上一行是前一栏的最后一行，当前行是后一栏的第一行（句子折过了栏）。
+    """
+    prev_item, prev_col = prev
+    item, col = current
+    if _on_same_line(prev_item, item):
+        return False
+    if prev_col != col and not (across and item.y0 < prev_item.y0 - line_height):
+        return False
+    left, right = bounds.get(prev_col, (prev_item.x0, prev_item.x1))
+    if prev_col == col and prev_item.x0 - left > _INDENT_MAX * line_height:
+        return False  # 居中的标题行，不是接续的正文行（段首缩进只有两个字符，不算）
+    return right - prev_item.x1 <= 2 * line_height and not _LINE_END_RE.search(prev_item.text)
+
+
+def _center(item: Item) -> float:
+    return (item.y0 + item.y1) / 2
+
+
+def _has_han(text: str) -> bool:
+    return _HAS_HAN_RE.search(text) is not None
+
+
+def _display_base(ordered: list[tuple[Item, str]]) -> float | None:
+    """正文行高，大字标题（章名）与它比。只看写满了的长行：标题、表头、图注、页码都短，行高五花八门，
+    全页的中位数会被它们拉偏（表格页上正文行会显得比「中位数」大）。长行不足时返回 None。"""
+    heights = [
+        item.unit_height
+        for item, col in ordered
+        if not item.is_table and col != "M" and len(item.text) >= _DISPLAY_BASE_MIN_CHARS
+    ]
+    return statistics.median(heights) if len(heights) >= _DISPLAY_BASE_MIN_LINES else None
+
+
+def _join_title(text: str, more: str) -> str:
+    """接回标题的下一行：汉字之间不留空格（「第六章健康人群在特殊」+「情况下的运动处方」），
+    只有章号单独一行时留一个空格（「第2章」+「准备训练」→「第2章 准备训练」）。"""
+    if _BARE_CHAPTER_RE.match(text):
+        return clean_text(f"{text} {more}")
+    return clean_text(merge_lines([text, more]))
 
 
 def _new_paragraph(
@@ -929,9 +1244,12 @@ def _new_paragraph(
 
 
 def _page_segments(page: _Page, rules: DocRules = _NO_RULES) -> list[Segment]:
-    ordered = _reading_order(page.items, page.width)
+    ordered = _reading_order(page.items, page.width, page.gutters)
     heights = [item.unit_height for item, col in ordered if not item.is_table and col != "M"]
     line_height = statistics.median(heights) if heights else 12.0
+    display_height = _display_base(ordered)
+    if display_height is None:
+        display_height = line_height
     bounds = _column_bounds(ordered)
     allow_caps = page.method == "text"
 
@@ -941,6 +1259,7 @@ def _page_segments(page: _Page, rules: DocRules = _NO_RULES) -> list[Segment]:
     segments: list[Segment] = []
     paragraph: list[Item] = []
     prev: tuple[Item, str] | None = None
+    prev_index = -1  # prev 在阅读顺序里的位置
 
     def flush() -> None:
         text = clean_text(merge_lines([item.text for item in paragraph]))
@@ -964,7 +1283,14 @@ def _page_segments(page: _Page, rules: DocRules = _NO_RULES) -> list[Segment]:
         if len(item.text) <= 40 and _TOC_ENTRY_RE.search(item.text):
             continue  # 目录页条目，正文里都有，留着只会干扰标题识别
 
-        level = level_of(item.text) if col != "M" else 0
+        # 扫描页上折行的后半句不是标题：上一行顶格写满了、末尾又没有句末标点
+        # （「……在周一、」+「一、周三和周五……」，或者上一栏的末行折到下一栏的开头）。
+        # 只对扫描页判断：文字层里上标引文是单独的文字块，落在行尾、没有标点，分不清
+        across = prev is not None and prev[1] != col and ordered[prev_index + 1][0] is item
+        wrapped = page.method == "ocr" and prev is not None and _continues_line(
+            prev, (item, col), bounds, line_height, across=across
+        )
+        level = 0 if col == "M" or wrapped else level_of(item.text)
         # 编号与标题字之间留了较宽的空白（「1」「前言」），视觉行没合并：拼起来再判断一次
         if not level and col != "M" and _BARE_NUMBER_RE.match(item.text) and index < len(ordered):
             nxt, nxt_col = ordered[index]
@@ -995,6 +1321,30 @@ def _page_segments(page: _Page, rules: DocRules = _NO_RULES) -> list[Segment]:
                     break
                 last = nxt
                 index += 1
+            # 用大字排的章标题可能折成几行，章号还可能单独占一行或排在章名旁边
+            # （「第2章」在右上、「体育锻炼计划」在左下；「第九章」+「骨盆、髋部和大腿部」同一行、「损伤与康复」在下一行）：
+            # 后面紧挨着、同样是大字的短行接回标题，否则章节路径里只剩章号或半个章名。正文行字小，不会误接；
+            # 中文章名下面同样是大字的西文一行是作者名，不接
+            if level <= 2 and item.display_height >= _DISPLAY * display_height:
+                last = item
+                for _ in range(3):
+                    nxt, nxt_col = ordered[index] if index < len(ordered) else (None, col)
+                    if (
+                        nxt is None
+                        or nxt.is_table
+                        or nxt_col != col
+                        or level_of(nxt.text)
+                        or len(nxt.text) > _HEADING_MAX_LEN
+                        or _SENTENCE_END_RE.search(nxt.text)
+                        or (_has_han(text) and not _has_han(nxt.text))
+                        or nxt.display_height < _DISPLAY * display_height
+                        or not 0 < _center(nxt) - _center(last) <= last.unit_height + nxt.unit_height
+                        or (last is not item and nxt.display_height < 0.7 * last.display_height)
+                    ):
+                        break
+                    text = _join_title(text, nxt.text)
+                    last = nxt
+                    index += 1
             segments.append(
                 Segment("text", page.number, page.method, text=text, heading_level=level)
             )
@@ -1007,6 +1357,7 @@ def _page_segments(page: _Page, rules: DocRules = _NO_RULES) -> list[Segment]:
             flush()
         paragraph.append(item)
         prev = (item, col)
+        prev_index = index - 1
 
     flush()
     return segments

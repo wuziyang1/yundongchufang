@@ -17,6 +17,9 @@ class Item:
     y1: float
     # 单行行高。多行文本块的整体高度偏大，判断缩进与段间距时要用单行行高
     line_height: float = 0.0
+    # 扫描页的一行由几个识别框拼成时，最矮的识别框的高：行首加粗的大字（「功」+「能：…」）会把行高拉大，
+    # 但整行并不是大字。文字层的行没有这个值
+    min_height: float = 0.0
     # 不为 None 表示这是一张表格（首行为表头），此时 text 存表题
     rows: list[list[str]] | None = None
     # 小字号文本（页脚注释、作者单位等），排到本页正文之后，避免插进段落中间
@@ -25,6 +28,11 @@ class Item:
     @property
     def is_table(self) -> bool:
         return self.rows is not None
+
+    @property
+    def display_height(self) -> float:
+        """判断这一行是不是整行大字（章名）时用的行高。"""
+        return self.min_height or self.unit_height
 
     @property
     def unit_height(self) -> float:

@@ -24,14 +24,14 @@ ENTRY_RE = re.compile(r"^练习\s*(\d{1,4})\s*[：:]?\s*(.*)$")
 CATEGORIES = ("力量", "速度", "肌肉耐力", "心肺耐力", "灵敏", "协调", "平衡", "柔韧")
 DEFAULT_CATEGORY = "综合"
 
-# 原书小标题 → 统一的段名
+# 原书小标题 → 统一的段名（各本书的叫法不同，如「起始姿势」与「预备姿势」）
 _FIELD_LABELS = {
-    "purpose": ("练习功能", "功能", "目标", "目的"),
+    "purpose": ("练习功能", "功能", "目标", "目的", "训练目的"),
     "equipment": ("场地器材", "练习器材", "器材"),
     "layout": ("场地布置",),
-    "start": ("起始姿势", "起始动作"),
+    "start": ("起始姿势", "起始动作", "预备姿势", "准备姿势"),
     "steps": ("练习步骤", "方法如下", "方法"),
-    "tips": ("指导提示", "练习指导", "教学提示", "练习提示"),
+    "tips": ("指导提示", "练习指导", "教学提示", "练习提示", "练习要领", "动作要领"),
     "safety": ("安全事项",),
     "variants": ("拓展练习", "扩展练习", "练习拓展", "晋级提高", "晋级"),
 }
@@ -168,9 +168,9 @@ def _equipment(headings: tuple[str, ...], fields: dict[str, str], vocabulary: se
         if name and name not in items:
             items.append(name)
     layout = fields.get("layout", "")
-    found = [name for name in vocabulary if name in layout]
-    # 「重力球」命中时不再单算其中的「球」
-    for name in sorted(found, key=len, reverse=True):
+    # 「重力球」命中时不再单算其中的「球」；名称一样长的按在场地布置里出现的先后排，每次入库的顺序才一致
+    found = sorted((name for name in vocabulary if name in layout), key=lambda name: (-len(name), layout.index(name)))
+    for name in found:
         if not any(name != other and name in other for other in items) and name not in items:
             items.append(name)
     return items

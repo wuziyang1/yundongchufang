@@ -37,15 +37,19 @@ class DocRules:
     exercise_prefix: str = ""
     # 表题命中这些正则的表格是「查表数据」（评分表），入库时类型记为 lookup，不参与相似度检索
     lookup_tables: list[re.Pattern] = field(default_factory=list)
+    # 扫描页的栏数：正文分双栏排版的扫描件写 2，OCR 的识别框按栏拼行（见 ocr.py）；其余文档不写
+    columns: int = 1
 
     def is_lookup_table(self, title: str) -> bool:
         return any(p.search(title) for p in self.lookup_tables)
 
-    def heading_level(self, text: str) -> int:
+    def heading_level(self, text: str) -> int | None:
+        """登记过的标题写法的层级；写成 0 的是「看着像标题、其实不是」的行（问卷里的「第一部分：…」），
+        解析器据此不再套用通用规则。没有登记返回 None。"""
         for pattern, level in self.headings:
             if pattern.search(text):
                 return level
-        return 0
+        return None
 
     def drops_section(self, text: str) -> bool:
         compact = re.sub(r"\s+", "", text)
@@ -120,4 +124,12 @@ class DocRuleBook:
                 if not re.fullmatch(r"[A-Z]{1,4}", prefix):
                     raise ValueError(f"doc_rules.toml 中 {where} 的 exercise_prefix 须为 1 至 4 个大写字母：{prefix!r}")
                 rules.exercise_prefix = prefix
+            if "columns" in entry:
+                try:
+                    columns = int(entry["columns"])
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f"doc_rules.toml 中 {where} 的 columns 须为不小于 2 的整数") from exc
+                if columns < 2:
+                    raise ValueError(f"doc_rules.toml 中 {where} 的 columns 须为不小于 2 的整数：{columns!r}")
+                rules.columns = columns
         return rules
