@@ -7,7 +7,7 @@
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/marked@12.0.2/marked.min.js"></script>
 <link rel="stylesheet" href="./static/report.css?v=20261201k" />
-<link rel="stylesheet" href="./static/profile.css?v=20261201b" />
+<link rel="stylesheet" href="./static/profile.css?v=20261222h" />
 </head>
 <body>
 <div id="profile">
@@ -24,6 +24,12 @@
     <span class="tb-spacer"></span>
     <button class="tb-btn" :disabled="!hasData || generating" @click="exportPdf"
             title="把当前档案理解报告存为 PDF 文件：打印对话框里选择「存储为 PDF」">导出 PDF</button>
+  </div>
+
+  <div class="profile-demo" v-if="demoCase" role="note">
+    <strong>演示案例</strong><span>虚构数据与预设解读，无需模型 API</span>
+    <a href="./profile?demo=complete" :aria-current="demoCase === 'complete' ? 'page' : null">案例一 · 完整体测</a>
+    <a href="./profile?demo=missing" :aria-current="demoCase === 'missing' ? 'page' : null">案例二 · 部分缺测</a>
   </div>
 
   <!-- 生成进度 -->
@@ -91,40 +97,76 @@
                       @click="openRef(bmiFact.id)">{{ bmiFact.score }} 分</button>
             </div>
           </div>
+          <div class="health-observations">
+            <h4>视力与脊柱</h4>
+            <dl>
+              <div v-for="row in observationRows" :key="row.label" :class="{ wide: row.wide }"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+            </dl>
+          </div>
         </div>
       </section>
 
-      <!-- 2 体质六维 -->
+      <!-- 2 体质健康评价 -->
       <section class="sec">
-        <div class="sec-head green"><i>2</i><h3>体质六维评价</h3></div>
+        <div class="sec-head green"><i>2</i><h3>体质健康评价</h3></div>
         <div class="sec-body">
-          <div class="dim-grid">
-            <div class="dim-card" v-for="d in dims" :key="d.dimension">
-              <div class="dim-head">
-                <strong>{{ d.dimension }}</strong>
-                <span class="lv-badge static" :class="levelMeta(d.level).cls">{{ dimBadge(d) }}</span>
-              </div>
-              <div class="dim-bar"><i :class="levelMeta(d.level).cls" :style="{ width: dimWidth(d) }"></i></div>
-              <div class="dim-ind" v-if="d.indicators.length || (d.missing || []).length">
-                <span v-for="i in d.indicators" :key="i.name">
-                  {{ i.name }} <b>{{ rawText(i) }}</b>
-                  <button type="button" class="lv-badge" :class="levelMeta(i.level).cls" v-if="i.ref"
-                          @click="openRef(i.ref)">{{ i.score }} 分 · {{ i.level }}</button>
-                  <em v-else-if="i.level">（{{ i.level }}）</em>
-                </span>
-                <span class="dim-miss" v-for="m in d.missing || []" :key="m">缺 {{ m }}</span>
-              </div>
-              <p class="dim-basis" v-if="d.basis">{{ d.basis }}</p>
+          <div class="fitness-summary" v-if="hasData && !legacyDimensions">
+            <div class="fitness-stat">
+              <span>国标体质综合得分</span>
+              <button type="button" class="fitness-score" v-if="overall.score_basis && !(overall.score_items || []).length" @click="openRef('TOTAL')">
+                {{ overall.score != null ? overall.score + ' 分' : '数据不足' }}
+              </button>
+              <strong class="fitness-score" v-else>{{ overall.score != null ? overall.score + ' 分' : '数据不足' }}</strong>
+              <small v-if="overall.score != null">{{ overall.level }}</small>
+            </div>
+            <div class="fitness-stat" v-if="overall.beijing_exam">
+              <span>北京中考体质健康赋分测算</span>
+              <strong class="fitness-score">{{ overall.beijing_exam.score != null ? overall.beijing_exam.score + ' / 10 分' : '数据不足' }}</strong>
+              <small v-if="overall.beijing_exam.score != null">距满分 {{ 10 - overall.beijing_exam.score }} 分（国标达到 80 分即可满分）</small>
+              <small><a href="https://jw.beijing.gov.cn/xxgk/2024zcwj/2024xzgfwj/202407/W020240709616267682031.pdf#page=2" target="_blank" rel="noopener noreferrer">赋分依据</a> · 以官方统测为准</small>
             </div>
           </div>
-          <p class="sub-empty" v-if="!dims.length">暂无体质六维评价数据。</p>
+          <div v-if="(overall.score_items || []).length" class="fitness-composition">
+            <div class="score-chart-heading">
+              <strong>国标标准分构成</strong>
+              <span v-if="overall.score != null" class="composition-formula">标准分 <b>{{ formatNumber(overall.standard_score) }}</b> + 附加分 <b>{{ formatNumber(overall.bonus || 0) }}</b> = 学年总分 <b>{{ formatNumber(overall.score) }}</b></span>
+              <span v-else>必测项目缺测，暂不计算学年总分</span>
+            </div>
+            <p class="composition-caption">宽度为国标权重，高度为单项得分</p>
+            <score-area-chart :items="overall.score_items"></score-area-chart>
+            <p class="composition-caption" v-if="overall.score_source">{{ overall.score_source }}</p>
+            <p class="composition-caption" v-if="(profile.assessment_notes || []).length">{{ profile.assessment_notes.join('；') }}</p>
+          </div>
+          <p class="dim-legacy" v-if="legacyDimensions">当前为旧版画像。<a :href="regenerateHref">重新生成</a>后可查看最新体质健康评价。</p>
+          <p class="dimension-caption" v-if="dims.length">分段宽度表示权重，蓝色填充表示单项得分</p>
+          <div class="dim-group" :class="{ 'dim-group-legacy': !group.name }" v-for="group in dimGroups" :key="group.name">
+            <h4 class="dim-group-title" v-if="group.name">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="group.icon" /></svg>
+              {{ group.name }}
+            </h4>
+            <div class="dim-grid">
+              <div class="dim-card" v-for="d in group.dimensions" :key="d.dimension">
+                <div class="dim-name">{{ dimensionLabel(d) }}</div>
+                <score-area-chart class="dim-plot" v-if="d.indicators.length" :items="dimensionChartItems(d)" compact @select="openRef"></score-area-chart>
+                <div class="dim-plot dim-empty" v-else><div class="dim-bar"></div><span>暂无有效测试成绩</span></div>
+                <div class="dim-result">
+                  <strong v-if="d.score != null">{{ formatNumber(d.score) }}<small>分</small></strong>
+                  <span class="lv-badge static" :class="levelMeta(d.level).cls">{{ d.level || '数据不足' }}</span>
+                </div>
+                <p class="dim-coverage" v-if="d.coverage != null && d.coverage < 100">数据覆盖率 {{ d.coverage }}%<span v-if="d.score != null"> · 已按有效权重归一化</span><span v-if="(d.missing || []).length"> · 缺 {{ d.missing.join('、') }}</span></p>
+                <p class="dim-coverage" v-else-if="(d.missing || []).length">缺 {{ d.missing.join('、') }}</p>
+                <div class="dim-basis" v-if="d.basis"><p>{{ d.basis }}</p></div>
+              </div>
+            </div>
+          </div>
+          <p class="sub-empty" v-if="!dims.length">暂无体质健康评价数据。</p>
         </div>
       </section>
 
       <!-- 3 综合评价 -->
       <section class="sec">
         <div class="sec-head blue"><i>3</i><h3>综合评价</h3>
-          <button type="button" class="sec-note" v-if="overallNote && overall.score_basis"
+          <button type="button" class="sec-note" v-if="overallNote && overall.score_basis && !(overall.score_items || []).length"
                   @click="openRef('TOTAL')">{{ overallNote }}</button>
           <span class="sec-note" v-else-if="overallNote">{{ overallNote }}</span>
         </div>
@@ -213,6 +255,6 @@
 
 <script src="./static/sse.js?v=20261118"></script>
 <script src="./static/ai-panel.js?v=20261118"></script>
-<script src="./static/profile.js?v=20261211b"></script>
+<script src="./static/profile.js?v=20261222h"></script>
 </body>
 </html>

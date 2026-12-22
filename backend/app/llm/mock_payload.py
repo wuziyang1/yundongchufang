@@ -12,9 +12,9 @@ from typing import Any
 
 _MOCK = "[MOCK]"
 
-# 画像 prompt 里「体质六维」的写法（见 app/prompts/profile.py）：「- 心肺耐力：及格（71.6 分）— …」
+# 画像 prompt 里「体质七项」的写法（见 app/prompts/profile.py）：「- 耐力：及格（71.6 分）— …」
 _DIMENSION_LINE_RE = re.compile(r"^- (.+?)：(.+?)(?:（|$)")
-_DIMENSIONS = ("身体形态", "心肺耐力", "肌肉力量与耐力", "速度与灵敏", "爆发力", "柔韧性")
+_DIMENSIONS = ("身体形态", "身体机能", "耐力", "速度", "柔韧", "爆发力", "力量")
 # 占位短板只从查表等级偏低的维度里挑，否则会被画像服务的校验打回
 _MOCK_WEAK_LEVELS = ("不及格", "肥胖", "及格", "超重", "低体重")
 

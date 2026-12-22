@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.config import settings
+from app.services.health_observations import OBSERVATION_FIELDS
 from app.services.kb import evidence as ev
 from app.services.kb import exercises as ex
 from app.services.kb import rerank, standards, store
@@ -159,11 +160,18 @@ def health_conditions(record: dict[str, Any]) -> list[str]:
     exam = record.get("physical_exam") or {}
     conditions: list[str] = []
     spine = str(exam.get("JZ") or "").strip()
-    if spine and "未见异常" not in spine:
+    if spine not in {"", "正常", "未见异常", "未发现异常", "无异常"}:
         conditions.append(f"脊柱筛查{spine}")
     vision = str(exam.get("JSLPJ") or "").strip()
+    raw_vision = "、".join(
+        f"{label}{str(exam[key]).strip()}" for _name, key, label in OBSERVATION_FIELDS
+        if key != "JZ" and str(exam.get(key) or "").strip()
+    )
     if vision not in _NORMAL_VISION:
-        conditions.append(vision)
+        conditions.append(f"视力记录：{vision}" + (f"（{raw_vision}）" if raw_vision else ""))
+    elif raw_vision:
+        # 无评价时也纳入运动安全资料检索，原始数值不用于自动诊断。
+        conditions.append(f"视力测量记录：{raw_vision}；运动场地辨识与安全注意事项")
     return conditions
 
 
@@ -217,7 +225,7 @@ def build(record: dict[str, Any]) -> KnowledgeContext:
     modes = {result.mode for result in results if result.mode}
     mode = next((name for name in ("dense", "hybrid", "rerank") if name in modes), "")
 
-    pool = ex.candidates(stage)
+    pool = ex.candidates(stage, record.get("training_environment"))
     picked = ex.recommend(
         [f"发展{item.focus or item.name}的练习，用于提高{item.name}成绩" for item in weak], pool
     )

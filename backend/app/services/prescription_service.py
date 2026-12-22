@@ -258,7 +258,7 @@ async def stream_prescription(
                 progression.AGENT,
                 progression.build_prompt(
                     frame=frame, previous=previous, units=staged, limits=review["forbidden_or_limited"],
-                    age=age, context=context,
+                    age=age, context=context, record=view,
                 ),
                 check=partial(progression.check, frame=frame, previous=previous, units=staged),
                 mock=partial(progression.mock, frame, staged),
@@ -298,7 +298,7 @@ async def stream_prescription(
     values = summary.fact_values(week_frames, week_units)
     run = AgentRun(
         summary.AGENT,
-        summary.build_prompt(week_frames=week_frames, week_units=week_units, values=values, age=age, context=context),
+        summary.build_prompt(week_frames=week_frames, week_units=week_units, values=values, age=age, context=context, record=view),
         check=partial(summary.check, values=values, valid_ids=materials.citable(context, summary.TOPICS, facts=False)),
         mock=partial(summary.mock, context),
         budget=budget,

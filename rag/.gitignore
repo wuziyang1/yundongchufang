@@ -13,3 +13,7 @@ cache/
 __pycache__/
 *.pyc
 .DS_Store
+
+# 项目自编的训练补充手册随代码分发
+!knowledge/下肢爆发力专项训练手册.pdf
+!knowledge/球类专项训练手册.pdf

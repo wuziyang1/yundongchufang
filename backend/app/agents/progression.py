@@ -65,7 +65,7 @@ AGENT = Agent(
     key="progression",
     name="周进阶",
     product="本周调整",
-    system="\n\n".join([_ROLE, materials.KNOWLEDGE_RULES, _RULES, materials.OUTPUT_RULES, _STRUCTURE]),
+    system="\n\n".join([_ROLE, materials.KNOWLEDGE_RULES, materials.HEALTH_OBSERVATION_GUIDE, _RULES, materials.OUTPUT_RULES, _STRUCTURE]),
 )
 
 
@@ -101,6 +101,7 @@ def build_prompt(
     limits: list[dict[str, Any]],
     age: int | None,
     context: KnowledgeContext,
+    record: dict[str, Any] | None = None,
 ) -> str:
     """units 是上一周为止各单元的内容；本周加长的分钟数已经加进主体部分（lengthen）。"""
     level = frame["intensity_level"]
@@ -128,6 +129,7 @@ def build_prompt(
             _limits_block(limits),
             materials.knowledge(context, TOPICS, assessment=False),
             materials.student_line(age, context),
+            materials.observation_block(record or {}),
             "请按系统指令输出本周的调整 JSON。",
         ]
     )

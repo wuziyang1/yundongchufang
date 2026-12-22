@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#063b57" />
   <title>运动处方生成</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="stylesheet" href="./static/home.css?v=20261211g" />
+  <link rel="stylesheet" href="./static/home.css?v=20261222g" />
 </head>
 <body>
   <div class="home">
@@ -65,6 +65,11 @@
         </div>
         <p class="home-hint" id="home-hint" role="status"></p>
 
+        <div class="home-examples" aria-label="画像演示案例">
+          <span>无需模型 API，查看画像示例</span>
+          <div><a href="./profile?demo=complete">案例一 · 完整体测</a><a href="./profile?demo=missing">案例二 · 部分缺测</a></div>
+        </div>
+
         <div class="home-alt">
           <span>列表里没有要用的档案？</span>
           <a class="home-intake" href="./report?intake=1">录入档案</a>
@@ -75,6 +80,6 @@
     <p class="home-note">运动处方由 AI 生成，仅供参考，不作为医疗诊断依据。执行中出现不适请立即停止并咨询专业人员。</p>
   </div>
 
-  <script src="./static/home.js?v=20261211g"></script>
+  <script src="./static/home.js?v=20261222g"></script>
 </body>
 </html>

@@ -72,6 +72,18 @@
     </div>
 
     <div class="fp-sec">
+      <h4>视力与脊柱（选填）</h4>
+      <p class="fp-note">按体检报告原样填写，未测或不清楚可留空。请保留报告中的视力数值或文字，不填写推测结果。</p>
+      <div class="fp-grid">
+        <label>左眼视力<input v-model.trim="form.left_vision" placeholder="按体检报告填写" /></label>
+        <label>右眼视力<input v-model.trim="form.right_vision" placeholder="按体检报告填写" /></label>
+        <label>左眼近视力<input v-model.trim="form.left_near_vision" placeholder="按体检报告填写" /></label>
+        <label>右眼近视力<input v-model.trim="form.right_near_vision" placeholder="按体检报告填写" /></label>
+        <label class="w2">脊柱<input v-model.trim="form.spine" placeholder="按筛查报告填写，如未见异常或报告原文" /></label>
+      </div>
+    </div>
+
+    <div class="fp-sec">
       <h4>体质测试成绩（选填）</h4>
       <div class="fp-grid">
         <label>50米跑（秒）<input v-model.trim="form.wsm" placeholder="8.9" /></label>
@@ -425,7 +437,7 @@
         </span>
       </p>
     </div>
-    <div class="mp-note" v-if="popDetail.dosage_hint"><span>{{ popDetail.source ? '原书用量' : '参考用量' }}</span>{{ popDetail.dosage_hint }}</div>
+    <div class="mp-note" v-if="popDetail.dosage_hint"><span>{{ popDetail.focus ? '示例用量' : (popDetail.source ? '原书用量' : '参考用量') }}</span>{{ popDetail.dosage_hint }}</div>
     <div class="mp-note" v-if="popDetail.equipment"><span>器材</span>{{ popDetail.equipment }}</div>
     <div class="mp-sec" v-for="sec in popDetail.sections" :key="sec.label">
       <h5>{{ sec.label }}</h5>
@@ -511,7 +523,7 @@
 
 <script src="./static/sse.js?v=20261118"></script>
 <script src="./static/ai-panel.js?v=20261118"></script>
-<script src="./static/intake-form.js?v=20261201b"></script>
-<script src="./static/report.js?v=20261211b"></script>
+<script src="./static/intake-form.js?v=20261222lp"></script>
+<script src="./static/report.js?v=20261222lp"></script>
 </body>
 </html>

@@ -45,7 +45,7 @@
 
 ```
 rag/
-├── knowledge/              知识库 PDF 放这里（支持子目录；PDF 不入 Git，需自行放入）
+├── knowledge/              知识库 PDF 放这里（支持子目录；仅自编专项手册随 Git 分发）
 ├── milvus/                 Milvus 向量库部署：单容器，不需要 MinIO
 │   ├── docker-compose.yml
 │   ├── embedEtcd.yaml
@@ -91,6 +91,24 @@ bash rag/scripts/run_index.sh
 ```bash
 cd rag && uv venv && uv export --frozen --no-hashes -o /tmp/rag-requirements.txt && uv pip install -r /tmp/rag-requirements.txt --default-index https://pypi.tuna.tsinghua.edu.cn/simple
 ```
+
+## 专项动作增量入库
+
+`knowledge/` 中的两本自编手册分别对应 LP001–LP008 和 BL001–BL006。原 JK 手册、国标等出版物和 Milvus 数据卷不随 Git 分发。
+自定义 `RAG_KNOWLEDGE_DIR` 时，将这两册 PDF 放在指定目录根部，保留文件名。只有补充手册的目录不能用来重建完整知识库。
+
+在 `rag/` 下执行以下命令。第一条离线逐字段核对 PDF 和可编辑原稿，第二条需要已有的 Milvus 服务以及与原库一致的嵌入配置。
+第二条会核对库内其他手册的同编号、同名条目，只对这两册做增量写入并回读检查，保留其他文档。遇到冲突须核对原动作，避免重复入库。
+
+```bash
+uv run --frozen python -m supplements.sync
+uv run --frozen python -m supplements.sync --apply
+```
+
+后端默认允许篮球、足球、高度标志物、标志线和标志碟。若部署时已覆盖 `KB_EQUIPMENT`，请按可提供的器材更新该值并重启后端。
+器材还要与学生实际选择匹配，旧档案的「球」不推断球种。「专业指导」匹配体育教师或专业教练，「有人指导」也接受家长陪同。
+适用学段、练习条件及剂量是项目编写的建议，须经专业人员复核。修改 `supplements/LP.txt`、`BL.txt` 后在有 ReportLab 和华文黑体的 Mac 上执行
+`python supplements/render.py` 重新生成两册，再复核同步。参考资料链接在各页底部。
 
 ## 新增一份资料
 

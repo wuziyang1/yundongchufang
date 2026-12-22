@@ -1,19 +1,7 @@
-"""体质评定：把国标查表结果组织成画像要用的结构。
+"""组织体质健康画像：国标单项评分、七项评价及北京中考体质健康赋分测算。
 
-查表（单项得分与等级、附加分、学年总分与综合等级）在 kb/standards.py，数据全部取自知识库。
-这里只做两件事：给每个得分项编号（S1、S2…，与处方里的编号一致），以及把项目归到体质六维里，
-给出每一维的得分与等级。
-
-体质六维是画像的展示分组，每一维由国标的若干测试项目支撑：
-    身体形态 — 体重指数；心肺耐力 — 肺活量 + 耐力跑（小学 50米×8 往返跑，中学 800 / 1000 米跑）；
-    肌肉力量与耐力 — 引体向上或一分钟仰卧起坐；速度与灵敏 — 50米跑；
-    爆发力 — 立定跳远（中学）或一分钟跳绳（小学）；柔韧性 — 坐位体前屈。
-
-维度等级不由模型判断：
-- 一维只有一个项目：直接用该项目的得分与等级。身体形态只有体重指数，等级词是国标体重指数评分表里的
-  正常 / 低体重 / 超重 / 肥胖；
-- 一维有多个项目（心肺耐力）：按国标权重对各项得分加权平均，再按国标的等级划分定级；
-- 没有任何成绩：该年级的必测项目里本来就没有这一维的项目时记「本学段不测」，否则记「数据不足」。
+国标综合分仍由 kb/standards.py 计算。身体素质五项使用项目自定义权重，
+缺测时按有效项目权重归一化，覆盖率保留原始有效权重之和。
 """
 
 from __future__ import annotations
@@ -28,19 +16,56 @@ from app.services.kb.context import Fact
 from app.services.kb.store import KnowledgeBaseUnavailable
 
 NO_DATA = "数据不足"
-# 该年级的必测项目里没有这一维的项目（如小学一二年级不测仰卧起坐）
-NOT_TESTED = "本学段不测"
+DIMENSION_NAMES = ("身体形态", "身体机能", "耐力", "速度", "柔韧", "爆发力", "力量")
+BEIJING_EXAM_GRADES = ("四年级", "六年级", "初二")
 
-# 维度名 → 支撑它的体测项目（档案字段名；BMI 由身高体重算出）
-DIMENSIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("身体形态", ("BMI",)),
-    ("心肺耐力", ("FHLCJ", "WSMWFPCJ", "BBMCJ", "YQMCJ")),
-    ("肌肉力量与耐力", ("YTXSCJ", "YWQZCJ")),
-    ("速度与灵敏", ("WSMCJ",)),
-    ("爆发力", ("LDTYCJ", "YFZTSCJ")),
-    ("柔韧性", ("ZWTQQCJ",)),
-)
-DIMENSION_NAMES = tuple(name for name, _keys in DIMENSIONS)
+
+# 项目自定义身体素质权重（百分比）。来源为运动科学文献支持的主辅指标关系，
+# 具体权重是待专家校准的初值；与国标综合分的权重独立。
+def _rules(assessment: standards.Assessment) -> dict[str, dict[str, int]]:
+    grade, sex = assessment.grade, assessment.sex
+    if grade not in standards.GRADES or sex not in ("男", "女"):
+        return {}
+    primary = grade in standards.PRIMARY
+    junior_primary = grade in standards.PRIMARY[:4]
+    lower_primary = grade in standards.PRIMARY[:2]
+    if junior_primary:
+        endurance = {"YFZTSCJ": 100}
+    elif primary:
+        endurance = {"WSMWFPCJ": 80, "YFZTSCJ": 20}
+    else:
+        endurance = {"YQMCJ" if sex == "男" else "BBMCJ": 100}
+    if lower_primary:
+        strength = {"YFZTSCJ": 100}
+    elif primary:
+        strength = {"YWQZCJ": 80, "YFZTSCJ": 20}
+    else:
+        strength = {"YTXSCJ" if sex == "男" else "YWQZCJ": 70, "LDTYCJ": 30}
+    return {
+        "身体形态": {"BMI": 100},
+        "身体机能": {"FHLCJ": 100},
+        "耐力": endurance,
+        "速度": {"WSMCJ": 100},
+        "柔韧": {"ZWTQQCJ": 100},
+        "爆发力": {"WSMCJ": 60, "YFZTSCJ": 40} if primary else {"LDTYCJ": 80, "WSMCJ": 20},
+        "力量": strength,
+    }
+
+
+def beijing_exam(assessment: standards.Assessment) -> dict[str, Any] | None:
+    """京教体艺〔2021〕31号：四、六、八年级体质健康考核，每次满分10分。
+
+    仅按当前完整国标总分测算。年龄推算的年级以及缺项数据均不作为正式赋分依据。
+    """
+    if assessment.grade_inferred or assessment.grade not in BEIJING_EXAM_GRADES:
+        return None
+    score = assessment.total
+    if score is None:
+        return {"score": None}
+    for minimum, points in ((80, 10), (75, 8.5), (70, 8), (65, 7.5), (60, 7), (0, 5.5)):
+        if score >= minimum:
+            return {"score": points}
+    return {"score": None}
 
 
 @dataclass
@@ -50,7 +75,9 @@ class Dimension:
     missing: list[standards.MissingItem] = field(default_factory=list)
     score: float | None = None
     level: str = NO_DATA
-    weights: list[float] = field(default_factory=list)  # 多个项目加权平均时各项的权重，与 facts 对应
+    weights: list[float] = field(default_factory=list)  # 原始权重（%），与 facts 对应
+    coverage: float = 0.0  # 有效项目的原始权重之和（%）
+    indirect: bool = False  # 仅有间接指标，需在解读中说明
 
 
 @dataclass
@@ -101,27 +128,32 @@ class Grading:
         return [*self.assessment.notes, *skipped]
 
 
-def _dimension(name: str, keys: tuple[str, ...], facts: list[Fact], assessment: standards.Assessment) -> Dimension:
-    picked = [fact for fact in facts if fact.item.key in keys]
+def _dimension(name: str, weights: dict[str, int], facts: list[Fact], assessment: standards.Assessment) -> Dimension:
+    by_key = {fact.item.key: fact for fact in facts}
+    missing_by_key = {item.key: item for item in assessment.missing}
+    picked = [by_key[key] for key in weights if key in by_key]
     dimension = Dimension(
         name=name,
         facts=picked,
-        missing=[item for item in assessment.missing if item.key in keys],
+        missing=[
+            missing_by_key.get(key) or standards.MissingItem(key, standards.ITEM_NAMES[key], "")
+            for key in weights if key not in by_key
+        ],
+        weights=[float(weights[fact.item.key]) for fact in picked],
     )
-    if len(picked) == 1:
-        dimension.score = float(picked[0].item.score)
-        dimension.level = picked[0].item.level
-    elif picked:
-        # 权重表里没有的项目按平均处理（权重表缺失时全部等权）
-        weights = [assessment.weights.get(fact.item.name) for fact in picked]
-        if any(weight is None for weight in weights):
-            weights = [1.0] * len(picked)
-        dimension.weights = [float(weight) for weight in weights]
-        total = sum(fact.item.score * weight for fact, weight in zip(picked, dimension.weights))
-        dimension.score = round(total / sum(dimension.weights), 1)
-        dimension.level = assessment.level_of(dimension.score) or NO_DATA
-    elif assessment.weights and not any(standards.ITEM_NAMES.get(key) in assessment.weights for key in keys):
-        dimension.level = NOT_TESTED
+    dimension.coverage = sum(dimension.weights)
+    if not picked:
+        return dimension
+    weighted_sum = sum(fact.item.score * weight for fact, weight in zip(picked, dimension.weights))
+    dimension.score = round(weighted_sum / dimension.coverage, 1)
+    dimension.level = picked[0].item.level if len(picked) == 1 else assessment.level_of(dimension.score) or NO_DATA
+    # 主测指标缺失或本学段只有替代指标时，结果只能作为间接参考。
+    direct_keys = {
+        "耐力": {"WSMWFPCJ", "YQMCJ", "BBMCJ"},
+        "爆发力": {"LDTYCJ"},
+        "力量": {"YWQZCJ", "YTXSCJ"},
+    }.get(name)
+    dimension.indirect = direct_keys is not None and not any(fact.item.key in direct_keys for fact in picked)
     return dimension
 
 
@@ -130,17 +162,22 @@ def build(record: dict[str, Any]) -> Grading:
     info = store.info()
     assessment = standards.assess(record)
     facts = [Fact(id=f"S{number}", item=item) for number, item in enumerate(assessment.items, 1)]
+    rules = _rules(assessment)
     return Grading(
         info=info,
         assessment=assessment,
         facts=facts,
-        dimensions=[_dimension(name, keys, facts, assessment) for name, keys in DIMENSIONS],
+        dimensions=[_dimension(name, rules.get(name, {}), facts, assessment) for name in DIMENSION_NAMES],
     )
 
 
 def offline(record: dict[str, Any]) -> Grading:
-    """没有知识库时的空评定，仅供 mock 模式离线联调页面：六维全部「数据不足」。"""
-    assessment = standards.Assessment(sex="", grade="", grade_inferred=False)
+    """没有知识库时的空评定，仅供 mock 模式离线联调页面：七项全部「数据不足」。"""
+    exam = record.get("physical_exam") or {}
+    fitness = record.get("fitness_test") or {}
+    sex = str(exam.get("XB") or fitness.get("XB") or "").strip()[:1]
+    grade, inferred = standards.grade_label(str(exam.get("SCHOOL_GRADE") or fitness.get("NJ") or ""), standards.to_int(exam.get("NL")))
+    assessment = standards.Assessment(sex=sex, grade=grade or "", grade_inferred=inferred)
     assessment.height_cm, assessment.weight_kg = standards.body_size(record, assessment.notes)
     return Grading(
         info={},
