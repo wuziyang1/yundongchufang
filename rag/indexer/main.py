@@ -170,7 +170,7 @@ class KnowledgeIndexer:
                 "meta": chunk.meta,
                 "search_text": _fit(text, 65535),
                 "content_vector": vector,
-                "embedding_model": self.settings.embedding_model,
+                "embedding_model": self.settings.embedding_index_model,
             }
             for chunk, text, vector in zip(chunks, texts, vectors)
         ]

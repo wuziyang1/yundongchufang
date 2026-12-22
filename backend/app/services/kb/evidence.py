@@ -59,7 +59,7 @@ class Need:
 @dataclass
 class Hit:
     chunk_id: int
-    score: float  # 把关所用的分数：重排原始分，或降级时的向量相似度
+    score: float  # 把关所用的分数：重排原始分，或向量相似度（hybrid / dense）
     doc_title: str
     doc_kind: str
     section: str
@@ -83,7 +83,7 @@ class NeedResult:
     need: Need
     hits: list[Hit] = field(default_factory=list)
     top_score: float | None = None  # 候选中的最高分（未达阈值时也记录，便于标定阈值）
-    mode: str = ""  # rerank / dense
+    mode: str = ""  # rerank / hybrid / dense
 
     @property
     def covered(self) -> bool:
@@ -294,13 +294,19 @@ def _judge(need: Need, pool: dict[int, dict[str, Any]]) -> NeedResult:
         return result
 
     reranked = rerank.scores(need.question, [str(row.get("content") or "") for row in rows])
-    if reranked is not None:
+    vetoed: set[int] = set()
+    if reranked is not None and settings.rerank_score_scale != "normalized":
         result.mode = "rerank"
         scored = sorted(zip(rows, reranked), key=lambda pair: pair[1], reverse=True)
         threshold = settings.kb_rerank_min_score + (_STRICT_RERANK_MARGIN if need.strict else 0.0)
     else:
-        # 降级：只有向量相似度可用；仅被关键词召回、没有相似度的候选不参与
-        result.mode = "dense"
+        # 按向量相似度排序与把关；仅被关键词召回、没有相似度的候选不参与。
+        # 只有归一化重排分时（hybrid），重排分不到 NORMALIZED_PASS 的候选一票否决
+        if reranked is not None:
+            result.mode = "hybrid"
+            vetoed = {row["id"] for row, score in zip(rows, reranked) if score < rerank.NORMALIZED_PASS}
+        else:
+            result.mode = "dense"
         scored = sorted(
             ((row, row["dense_score"]) for row in rows if row.get("dense_score") is not None),
             key=lambda pair: pair[1],
@@ -310,9 +316,8 @@ def _judge(need: Need, pool: dict[int, dict[str, Any]]) -> NeedResult:
 
     if scored:
         result.top_score = round(scored[0][1], 3)
-    result.hits = [
-        _to_hit(row, round(score, 3)) for row, score in scored[: need.max_items] if score >= threshold
-    ]
+    passed = [(row, score) for row, score in scored if score >= threshold and row["id"] not in vetoed]
+    result.hits = [_to_hit(row, round(score, 3)) for row, score in passed[: need.max_items]]
     return result
 
 

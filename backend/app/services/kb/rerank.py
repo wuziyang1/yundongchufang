@@ -30,6 +30,13 @@ _DOC_MAX_CHARS = 2000
 _TIMEOUT = 10.0
 _COOLDOWN = 300.0
 
+# 归一化分（RERANK_SCORE_SCALE=normalized）的放行线。归一化分是 1/(1+e^-原始分) 按 float32 算出来的，
+# 原始分超过 ln(2^24) ≈ 16.64 时分母舍入成 1，分数恰好是 1.0；低于它的按 logit 能还原出原始分。
+# 所以「等于 1.0」就是「原始分 ≥ 16.64」，与原始分阈值 17 基本相当；再高就分不出来了（排序、
+# 从严主题的 18 分都表达不了），只能用来否决。2026-12-22 用 42 份处方的历史把关结果（智谱原始分）
+# 核对：向量把关加这一道否决，从严主题误判为「有依据」由 6 个降到 0，其余判断不变。
+NORMALIZED_PASS = 1.0
+
 _lock = threading.Lock()
 _disabled_until = 0.0
 _last_error: str | None = None

@@ -150,9 +150,9 @@ def _check_collection(connected: Any) -> None:
     if not sample:
         raise KnowledgeBaseUnavailable(f"集合 {collection} 是空的，请先入库：bash rag/scripts/run_index.sh")
     model = sample[0]["embedding_model"]
-    if model and model != settings.embedding_model:
+    if model and model != settings.embedding_index_model:
         raise KnowledgeBaseUnavailable(
-            f"知识库用 {model} 入库，与当前 EMBEDDING_MODEL={settings.embedding_model} 不一致，向量不可比"
+            f"知识库用 {model} 入库，与当前 EMBEDDING_INDEX_MODEL={settings.embedding_index_model} 不一致，向量不可比"
         )
 
 

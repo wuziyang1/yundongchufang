@@ -60,7 +60,7 @@ class KnowledgeBaseInfo(BaseModel):
     fingerprint: str = ""
     collection: str = ""
     embedding_model: str = ""
-    retrieval_mode: str = ""  # rerank（重排把关）/ dense（降级为向量相似度把关）
+    retrieval_mode: str = ""  # rerank（重排把关）/ hybrid（向量把关 + 归一化重排否决）/ dense（降级为向量相似度把关）
     stage: str = ""
     documents: list[KnowledgeDocument] = Field(default_factory=list)
     topics: list[KnowledgeTopic] = Field(default_factory=list)

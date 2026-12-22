@@ -42,6 +42,8 @@ class Settings:
     # 完整接口地址；OpenAI SDK 只收网关根地址，embedding.py 里剥掉 /embeddings 后传给 SDK
     embedding_api_url: str = _env("EMBEDDING_API_URL", "https://open.bigmodel.cn/api/paas/v4/embeddings")
     embedding_model: str = _env("EMBEDDING_MODEL", "embedding-3")
+    # 写进知识库的模型名，与在线校验一致；网关别名场景填原名，不填则等于 EMBEDDING_MODEL
+    embedding_index_model: str = _env("EMBEDDING_INDEX_MODEL") or _env("EMBEDDING_MODEL", "embedding-3")
     embedding_dimensions: int = int(_env("EMBEDDING_DIMENSIONS", "1024"))
     # 智谱 embedding-3 默认输出 2048 维，需显式传 dimensions；维度固定的模型（如 bge-m3）传了会报错，改为 false
     embedding_send_dimensions: bool = _env("EMBEDDING_SEND_DIMENSIONS", "true").lower() == "true"

@@ -48,7 +48,7 @@ createApp({
     },
     /* 回首页时带上当前学生，首页据此选中同一份档案 */
     homeHref() {
-      return this.selectedId ? '/?id=' + encodeURIComponent(this.selectedId) : '/';
+      return this.selectedId ? './?id=' + encodeURIComponent(this.selectedId) : './';
     },
     /* 工具条上的标题：这份报告的学生 */
     toolbarTitle() {
@@ -117,13 +117,13 @@ createApp({
     const params = new URLSearchParams(location.search);
     const id = params.get('id') || '';
     if (!id) {
-      location.replace('/');
+      location.replace('./');
       return;
     }
     this.selectedId = id;
     if (params.has('run')) {
       // 地址里去掉 run：生成期间或之后刷新页面，载入的是留档结果，不会再生成一遍
-      history.replaceState(null, '', '/profile?id=' + encodeURIComponent(id));
+      history.replaceState(null, '', './profile?id=' + encodeURIComponent(id));
       this.generate();
     } else {
       this.fetchRecord();
@@ -133,7 +133,7 @@ createApp({
 
   methods: {
     fetchRecord() {
-      fetch(`/api/v1/students/${this.selectedId}`)
+      fetch(`./api/v1/students/${this.selectedId}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((rec) => { if (rec) this.record = rec; })
         .catch(() => {});
@@ -145,7 +145,7 @@ createApp({
       this.loading = true;
       this.resetState();
       try {
-        const res = await fetch(`/api/v1/pregenerated/${this.selectedId}`);
+        const res = await fetch(`./api/v1/pregenerated/${this.selectedId}`);
         if (res.status === 404) {
           this.error = '这名学生还没有档案理解报告，请回到首页点「生成档案理解报告」。';
           return;
@@ -195,7 +195,7 @@ createApp({
       this.aiOpen = true;
       this.stage = '正在读取健康档案…';
       try {
-        const res = await fetch(`/api/v1/students/${this.selectedId}`);
+        const res = await fetch(`./api/v1/students/${this.selectedId}`);
         if (!res.ok) throw new Error(`没有找到学号为 ${this.selectedId} 的档案`);
         const record = await res.json();
         this.record = record;
@@ -214,7 +214,7 @@ createApp({
       this.stage = '正在生成体质画像…';
       this.abortCtrl = new AbortController();
       try {
-        await streamSSE('/api/v1/profile:analyze:stream', { record }, {
+        await streamSSE('./api/v1/profile:analyze:stream', { record }, {
           signal: this.abortCtrl.signal,
           onEvent: (event, payload) => this.handleFrame(event, payload),
         });

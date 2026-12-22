@@ -9,14 +9,14 @@
     {
       view: link('open-profile'),
       generate: link('generate-profile'),
-      page: '/profile',
+      page: './profile',
       savedKey: 'has_profile',
       missing: '这名学生还没有档案理解报告，请先点「生成档案理解报告」。',
     },
     {
       view: link('open-prescription'),
       generate: link('generate-prescription'),
-      page: '/report',
+      page: './report',
       savedKey: 'has_prescription',
       missing: '这名学生还没有运动处方，请先点「生成运动处方」。',
     },
@@ -79,8 +79,8 @@
     const wanted = select.value || new URLSearchParams(location.search).get('id');
     try {
       const [students, results] = await Promise.all([
-        getJSON('/api/v1/students'),
-        getJSON('/api/v1/pregenerated').catch(() => null),
+        getJSON('./api/v1/students'),
+        getJSON('./api/v1/pregenerated').catch(() => null),
       ]);
       saved = null;
       if (results) {

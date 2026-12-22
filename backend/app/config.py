@@ -31,6 +31,9 @@ class Settings:
     ).strip()
     embedding_api_key: str = os.getenv("EMBEDDING_API_KEY", "").strip()
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "embedding-3").strip()
+    # 知识库里记录的模型名：网关给同一模型起了别名时（如 glm-embedding-3 = 智谱 embedding-3），
+    # 填原名即可沿用旧库；不填则等于 EMBEDDING_MODEL
+    embedding_index_model: str = os.getenv("EMBEDDING_INDEX_MODEL", "").strip() or embedding_model
     embedding_dimensions: int = int(os.getenv("EMBEDDING_DIMENSIONS", "1024"))
 
     # 知识库（Milvus）：rag/ 离线入库的国家标准、指南、手册、文献。处方的专业依据只从这里取：
@@ -57,6 +60,11 @@ class Settings:
     ).strip()
     rerank_api_key: str = os.getenv("RERANK_API_KEY", "").strip()
     rerank_model: str = os.getenv("RERANK_MODEL", "rerank").strip()
+    # 重排分数的尺度：raw = 原始分（智谱直连，带 return_raw_scores）；normalized = 只拿得到归一化分。
+    # new-api 之类的中转网关会丢掉 return_raw_scores，只返回 sigmoid 后的 float32 分数，原始分高于
+    # 约 16.6 的全部等于 1.0，阈值和排序都用不了。normalized 时改为按向量相似度排序与把关，
+    # 重排分不是 1.0 的候选一票否决（见 services/kb/rerank.py 的 NORMALIZED_PASS）。
+    rerank_score_scale: str = os.getenv("RERANK_SCORE_SCALE", "raw").strip().lower()
     kb_rerank_min_score: float = float(os.getenv("KB_RERANK_MIN_SCORE", "17"))
     # 重排关闭或不可用时退回向量相似度把关（COSINE），把关能力弱一些
     kb_dense_min_score: float = float(os.getenv("KB_DENSE_MIN_SCORE", "0.72"))

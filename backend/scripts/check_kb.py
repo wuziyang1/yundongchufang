@@ -40,6 +40,11 @@ DEFAULT_STUDENTS = ["BJ2025040243", "BJ2025070221", "BJ2025050137"]
 def _threshold_note(mode: str) -> str:
     if mode == "dense":
         return f"向量相似度 ≥ {settings.kb_dense_min_score:g}（重排不可用：{rerank.problem()}）"
+    if mode == "hybrid":
+        return (
+            f"向量相似度 ≥ {settings.kb_dense_min_score:g}，且归一化重排分 = {rerank.NORMALIZED_PASS:g}"
+            "（RERANK_SCORE_SCALE=normalized，最高分列为向量相似度）"
+        )
     return f"重排原始分 ≥ {settings.kb_rerank_min_score:g}，健康状况类主题再加 1"
 
 

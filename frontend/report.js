@@ -184,7 +184,7 @@ createApp({
 
     /* 回首页时带上当前学生，首页据此选中同一份档案 */
     homeHref() {
-      return this.selectedId ? '/?id=' + encodeURIComponent(this.selectedId) : '/';
+      return this.selectedId ? './?id=' + encodeURIComponent(this.selectedId) : './';
     },
     /* 工具条上的标题：录入档案时是表单名，其余时候是这份报告的学生 */
     toolbarTitle() {
@@ -488,7 +488,7 @@ createApp({
     if (params.has('intake')) {
       this.showForm = true;
     } else if (!id) {
-      location.replace('/');
+      location.replace('./');
     } else {
       this.selectedId = id;
       if (params.has('run')) {
@@ -505,7 +505,7 @@ createApp({
     /* ---------- 载入已有结果 ---------- */
 
     setAddress(studentId) {
-      history.replaceState(null, '', '/report?id=' + encodeURIComponent(studentId));
+      history.replaceState(null, '', './report?id=' + encodeURIComponent(studentId));
     },
 
     /* 载入这名学生已有的处方，没有留档就留着空白版面并提示回首页生成。
@@ -513,7 +513,7 @@ createApp({
     async loadSaved() {
       this.resetState();
       try {
-        const res = await fetch(`/api/v1/pregenerated/${this.selectedId}`);
+        const res = await fetch(`./api/v1/pregenerated/${this.selectedId}`);
         if (res.status === 404) {
           this.fetchRecord(this.selectedId);
           this.genError = '这名学生还没有运动处方，请回到首页点「生成运动处方」。';
@@ -543,7 +543,7 @@ createApp({
 
     fetchRecord(studentId) {
       if (!studentId) return;
-      fetch(`/api/v1/students/${studentId}`)
+      fetch(`./api/v1/students/${studentId}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((rec) => { if (rec) this.record = rec; })
         .catch(() => {});
@@ -580,7 +580,7 @@ createApp({
       this.generating = true;
       this.stage = '正在读取健康档案…';
       try {
-        const res = await fetch(`/api/v1/students/${this.selectedId}`);
+        const res = await fetch(`./api/v1/students/${this.selectedId}`);
         if (!res.ok) throw new Error(`没有找到学号为 ${this.selectedId} 的档案`);
         const record = await res.json();
         this.record = record;
@@ -599,7 +599,7 @@ createApp({
       this.stage = '正在生成运动处方…';
       this.abortCtrl = new AbortController();
       try {
-        await streamSSE('/api/v1/prescription:generate', { record }, {
+        await streamSSE('./api/v1/prescription:generate', { record }, {
           signal: this.abortCtrl.signal,
           onEvent: (event, payload) => this.handleFrame(event, payload),
         });
@@ -669,7 +669,7 @@ createApp({
       this.formSaving = true;
       let saved;
       try {
-        const res = await fetch('/api/v1/students', {
+        const res = await fetch('./api/v1/students', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(record),

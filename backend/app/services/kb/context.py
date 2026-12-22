@@ -96,7 +96,7 @@ class KnowledgeContext:
     evidence: list[Evidence] = field(default_factory=list)
     candidates: list[ex.Exercise] = field(default_factory=list)
     recommendations: list[Recommendation] = field(default_factory=list)
-    retrieval_mode: str = ""  # rerank / dense
+    retrieval_mode: str = ""  # rerank / hybrid（向量把关 + 归一化重排否决）/ dense
     elapsed: float = 0.0
 
     @property
@@ -215,7 +215,7 @@ def build(record: dict[str, Any]) -> KnowledgeContext:
             )
         )
     modes = {result.mode for result in results if result.mode}
-    mode = "dense" if "dense" in modes else "rerank" if modes else ""
+    mode = next((name for name in ("dense", "hybrid", "rerank") if name in modes), "")
 
     pool = ex.candidates(stage)
     picked = ex.recommend(
