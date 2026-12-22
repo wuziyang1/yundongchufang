@@ -11,6 +11,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+# 随代码分发的训练手册，原有出版物须部署时提供。
+SUPPLEMENT_BOOKS = {"LP": ("下肢爆发力专项训练手册.pdf", 8), "BL": ("球类专项训练手册.pdf", 6)}
+
 RAG_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = RAG_DIR.parent
 

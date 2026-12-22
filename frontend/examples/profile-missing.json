@@ -1,0 +1,389 @@
+{
+  "record": {
+    "student_id": "demo-missing",
+    "name": "案例二 · 部分缺测",
+    "school": "",
+    "physical_exam": {
+      "YEARSTART": "",
+      "YEAREND": "",
+      "XB": "男",
+      "NL": "12",
+      "SG": "145.0",
+      "TZ": "38.2",
+      "FHL": "2300",
+      "ZYSL": "4.6",
+      "YYSL": "4.8",
+      "ZYJSL": "",
+      "YYJSL": "",
+      "JSLPJ": "",
+      "JZ": "筛查提示疑似侧弯，待进一步检查",
+      "UP_TIME": "",
+      "SCHOOL_GRADE": "小学六年级",
+      "TOWN_ID": ""
+    },
+    "fitness_test": {
+      "YEARSTART": "",
+      "YEAREND": "",
+      "NJ": "小学六年级",
+      "XB": "男",
+      "SGCJ": "145.0",
+      "TZCJ": "38.2",
+      "FHLCJ": "2300",
+      "WSMCJ": "9.7",
+      "LDTYCJ": "",
+      "ZWTQQCJ": "",
+      "WSMWFPCJ": "",
+      "YFZTSCJ": "145",
+      "BBMCJ": "",
+      "YWQZCJ": "32",
+      "YQMCJ": "",
+      "YTXSCJ": ""
+    },
+    "health_screening": {
+      "acute_warning": "",
+      "exercise_cardiac_symptoms": "",
+      "family_cardiac_history": "",
+      "medical_restrictions": "",
+      "injury_pain_concussion": "",
+      "current_illness": ""
+    },
+    "goals_and_activity": {
+      "goals": [],
+      "pe_classes_per_week": "",
+      "extracurricular": "",
+      "strength_experience": "",
+      "likes": ""
+    },
+    "training_environment": {
+      "scenes": [],
+      "space": "",
+      "equipment": [],
+      "supervision": "",
+      "weeks": "",
+      "available_time": ""
+    }
+  },
+  "profile": {
+    "student_id": "demo-missing",
+    "name": "案例二 · 部分缺测",
+    "generated_at": "2026-12-22T12:00:21+08:00",
+    "versions": {
+      "model": "演示案例",
+      "prompt": "v5.0.0",
+      "knowledge_base": "演示预设"
+    },
+    "basic": {
+      "grade": "小学六年级",
+      "age": 12,
+      "gender": "男",
+      "height_cm": 145.0,
+      "weight_kg": 38.2,
+      "bmi": 18.2,
+      "bmi_evaluation": "正常",
+      "bmi_ref": "S1",
+      "left_vision": "4.6",
+      "right_vision": "4.8",
+      "left_near_vision": "",
+      "right_near_vision": "",
+      "spine": "筛查提示疑似侧弯，待进一步检查"
+    },
+    "fitness_dimensions": [
+      {
+        "dimension": "身体形态",
+        "indicators": [
+          {
+            "name": "体重指数（BMI）",
+            "raw": "18.2",
+            "unit": "千克/米²",
+            "level": "正常",
+            "score": 100,
+            "ref": "S1",
+            "weight": 100.0
+          }
+        ],
+        "level": "正常",
+        "score": 100.0,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "BMI 为 18.2，演示评价为正常，身体形态是当前表现较好的项目。"
+      },
+      {
+        "dimension": "身体机能",
+        "indicators": [
+          {
+            "name": "肺活量",
+            "raw": "2300",
+            "unit": "毫升",
+            "level": "良好",
+            "score": 82,
+            "ref": "S2",
+            "weight": 100.0
+          }
+        ],
+        "level": "良好",
+        "score": 82.0,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "肺活量 2300 毫升，演示单项得分 82 分，达到良好水平。肺活量用于身体机能评价。"
+      },
+      {
+        "dimension": "耐力",
+        "indicators": [
+          {
+            "name": "一分钟跳绳",
+            "raw": "145",
+            "unit": "次",
+            "level": "良好",
+            "score": 86,
+            "ref": "S5",
+            "weight": 20.0
+          }
+        ],
+        "level": "良好",
+        "score": 86,
+        "coverage": 20,
+        "missing": [
+          "50米×8往返跑（未测）"
+        ],
+        "basis": "间接评价，仅供参考。往返跑缺测，当前仅使用跳绳成绩。跳绳原权重为 20%，归一化后占有效项目的 100%，评价得分为 86 分，覆盖率仍为 20%。"
+      },
+      {
+        "dimension": "速度",
+        "indicators": [
+          {
+            "name": "50米跑",
+            "raw": "9.7",
+            "unit": "秒",
+            "level": "及格",
+            "score": 68,
+            "ref": "S3",
+            "weight": 100.0
+          }
+        ],
+        "level": "及格",
+        "score": 68.0,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "50米跑 9.7 秒，演示单项得分 68 分。与其他身体素质相比，速度是当前较明显的短板。"
+      },
+      {
+        "dimension": "柔韧",
+        "indicators": [],
+        "level": "数据不足",
+        "score": null,
+        "coverage": 0,
+        "missing": [
+          "坐位体前屈（成绩未录入）"
+        ],
+        "basis": "坐位体前屈未取得有效成绩，当前无法评价柔韧表现。补充该项目后可重新评价。"
+      },
+      {
+        "dimension": "爆发力",
+        "indicators": [
+          {
+            "name": "50米跑",
+            "raw": "9.7",
+            "unit": "秒",
+            "level": "及格",
+            "score": 68,
+            "ref": "S3",
+            "weight": 60.0
+          },
+          {
+            "name": "一分钟跳绳",
+            "raw": "145",
+            "unit": "次",
+            "level": "良好",
+            "score": 86,
+            "ref": "S5",
+            "weight": 40.0
+          }
+        ],
+        "level": "及格",
+        "score": 75.2,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "间接评价，仅供参考。50米跑 68 分、跳绳 86 分，按 60% 和 40% 加权后为 75.2 分。当前结果由短跑与跳绳表现间接推算。"
+      },
+      {
+        "dimension": "力量",
+        "indicators": [
+          {
+            "name": "一分钟仰卧起坐",
+            "raw": "32",
+            "unit": "次",
+            "level": "及格",
+            "score": 74,
+            "ref": "S6",
+            "weight": 80.0
+          },
+          {
+            "name": "一分钟跳绳",
+            "raw": "145",
+            "unit": "次",
+            "level": "良好",
+            "score": 86,
+            "ref": "S5",
+            "weight": 20.0
+          }
+        ],
+        "level": "及格",
+        "score": 76.4,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "仰卧起坐 74 分、跳绳 86 分，按 80% 和 20% 加权后为 76.4 分。仰卧起坐对该项评价的影响更大。"
+      }
+    ],
+    "overall": {
+      "level": "数据不足",
+      "score": null,
+      "standard_score": null,
+      "bonus": 0,
+      "score_basis": "往返跑与坐位体前屈缺测，国标总分及北京中考体质健康赋分暂不计算。",
+      "score_source": "演示预设单项分数，项目权重沿用当前计算方案",
+      "beijing_exam": {
+        "score": null
+      },
+      "summary": "本案例缺少往返跑和坐位体前屈，国标综合分与北京中考赋分暂不计算。耐力按现有跳绳成绩归一化得到 86 分，但覆盖率仅 20%，属于间接参考。柔韧因无有效项目显示数据不足。",
+      "strengths": [
+        "BMI 演示评价正常，身体机能得分 82 分。"
+      ],
+      "weaknesses": [
+        {
+          "rank": 1,
+          "dimension": "速度",
+          "reason": "50米跑有效成绩对应 68 分。"
+        }
+      ],
+      "score_items": [
+        {
+          "name": "体重指数（BMI）",
+          "score": 100,
+          "weight": 15,
+          "contribution": 15.0,
+          "bonus": 0
+        },
+        {
+          "name": "肺活量",
+          "score": 82,
+          "weight": 15,
+          "contribution": 12.3,
+          "bonus": 0
+        },
+        {
+          "name": "50米跑",
+          "score": 68,
+          "weight": 20,
+          "contribution": 13.6,
+          "bonus": 0
+        },
+        {
+          "name": "坐位体前屈",
+          "score": null,
+          "weight": 10,
+          "contribution": null,
+          "bonus": 0
+        },
+        {
+          "name": "一分钟跳绳",
+          "score": 86,
+          "weight": 10,
+          "contribution": 8.6,
+          "bonus": 0
+        },
+        {
+          "name": "一分钟仰卧起坐",
+          "score": 74,
+          "weight": 20,
+          "contribution": 14.8,
+          "bonus": 0
+        },
+        {
+          "name": "50米×8往返跑",
+          "score": null,
+          "weight": 10,
+          "contribution": null,
+          "bonus": 0
+        }
+      ]
+    },
+    "health_focus": [
+      {
+        "item": "脊柱筛查记录",
+        "type": "体检关注",
+        "impact": "演示记录提示疑似侧弯，尚未确诊。",
+        "attention": "运动安排应结合进一步检查结果和已有专业意见，不仅凭筛查描述作出诊断。"
+      },
+      {
+        "item": "视力记录",
+        "type": "体检关注",
+        "impact": "已提供左右眼视力，左右眼近视力未提供。",
+        "attention": "保留体检原始口径，运动安排中考虑场地辨识与陪同条件，不根据数值推断近视度数。"
+      }
+    ],
+    "assessment": [
+      {
+        "id": "S1",
+        "key": "BMI",
+        "name": "体重指数（BMI）",
+        "raw": "18.2",
+        "unit": "千克/米²",
+        "score": 100,
+        "level": "正常",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S2",
+        "key": "FHLCJ",
+        "name": "肺活量",
+        "raw": "2300",
+        "unit": "毫升",
+        "score": 82,
+        "level": "良好",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S3",
+        "key": "WSMCJ",
+        "name": "50米跑",
+        "raw": "9.7",
+        "unit": "秒",
+        "score": 68,
+        "level": "及格",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S5",
+        "key": "YFZTSCJ",
+        "name": "一分钟跳绳",
+        "raw": "145",
+        "unit": "次",
+        "score": 86,
+        "level": "良好",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S6",
+        "key": "YWQZCJ",
+        "name": "一分钟仰卧起坐",
+        "raw": "32",
+        "unit": "次",
+        "score": 74,
+        "level": "及格",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      }
+    ],
+    "assessment_notes": [],
+    "knowledge_base": {
+      "available": false,
+      "fingerprint": ""
+    },
+    "disclaimer": "本页为虚构演示案例。成绩、单项分数及解释文字均为预设，仅用于查看页面效果，不代表真实学生，也未经在线国标评分表核验。"
+  },
+  "screening": null
+}

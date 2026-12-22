@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from app.services.health_observations import HEALTH_OBSERVATION_GUIDE, observation_block
 from app.services.kb.context import KnowledgeContext, Topic
 from app.services.kb.exercises import CATEGORY_ORDER
 
@@ -34,6 +35,8 @@ RECORD_GUIDE = """档案数据说明：
 - 体测项目按学段设置不同：小学一二年级无仰卧起坐，小学三四年级无往返跑，小学阶段无立定跳远与中长跑，初高中无跳绳与往返跑；男生无 800 米与仰卧起坐，女生无 1000 米与引体向上。这些字段为空属于正常。
 - health_screening 为运动前健康筛查六项的答案（没有 / 有 / 不清楚）。筛查由系统在生成前把关，能进入处方生成的学生六项均为「没有」，即没有报告疾病、伤病与运动相关的不适。
 - goals_and_activity（希望改善的方向、每周体育课节数、课外运动、力量训练经历、喜欢的运动）与 training_environment（锻炼场景、活动空间、器材、陪同人、计划周期、可训练时间）由学生与家长填写。本处方固定为 4 周，不随其中填写的计划周期变化。"""
+
+RECORD_GUIDE += "\n\n" + HEALTH_OBSERVATION_GUIDE
 
 OUTPUT_RULES = """输出要求：
 - 只输出一个 JSON 对象，不要输出任何解释文字或代码围栏。
@@ -196,7 +199,7 @@ def student_line(age: int | None, context: KnowledgeContext) -> str:
 
 
 def record_block(record: dict[str, Any]) -> str:
-    return "学生原始健康档案（体检、体测、健康筛查与训练信息）：\n" + json.dumps(record, ensure_ascii=False, indent=2)
+    return observation_block(record) + "\n\n学生原始健康档案（体检、体测、健康筛查与训练信息）：\n" + json.dumps(record, ensure_ascii=False, indent=2)
 
 
 def json_block(value: Any) -> str:

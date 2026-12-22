@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 from .chunker import Chunk, Chunker
-from .config import Settings, settings
+from .config import SUPPLEMENT_BOOKS, Settings, settings
 from .logger import get_logger
 from .parser.models import ParsedDocument
 from .parser.pdf_parser import PDFParser
@@ -133,7 +133,17 @@ class KnowledgeIndexer:
 
     def parse_and_chunk(self, path: Path) -> tuple[ParsedDocument, list[Chunk]]:
         parsed = self.parser.parse(path, self.base_dir)
-        return parsed, self.chunker.split(parsed)
+        chunks = self.chunker.split(parsed)
+        for chunk in chunks:
+            if chunk.kind != "exercise":
+                continue
+            # 单个练习可缩小手册的适用学段。未知标签不能默认为全年级可用。
+            if declared := chunk.meta["fields"].get("stages"):
+                stages = declared.split("、")
+                if not set(stages).issubset(parsed.stages):
+                    raise ValueError(f"{chunk.section} 的适用学段超出文档范围：{declared}")
+                chunk.meta["stages"] = stages
+        return parsed, chunks
 
     # ------------------------------------------------------------------
     # 入库
@@ -159,7 +169,7 @@ class KnowledgeIndexer:
                 "doc_md5": parsed.doc_md5,
                 "doc_length": parsed.doc_length,
                 "doc_kind": _fit(parsed.kind, 50),
-                "stages": parsed.stages,
+                "stages": chunk.meta.get("stages", parsed.stages),
                 "chunk_index": chunk.index,
                 "chunk_type": chunk.kind,
                 "section": _fit(chunk.section, 1000),
@@ -350,9 +360,13 @@ def main(argv: list[str] | None = None) -> int:
         files = indexer.select_files(args.file)
         if args.mode == "dry-run":
             return indexer.dry_run(files)
+        # 新克隆只有随代码分发的两册手册，不能把未随 Git 分发的原资料视作已删除。
+        only_supplements = bool(files) and {path.name for path in files} <= {name for name, _ in SUPPLEMENT_BOOKS.values()}
         if args.mode == "rebuild":
+            if only_supplements:
+                raise ValueError("目录只有补充手册，请先恢复原资料再重建，或使用 python -m supplements.sync --apply")
             indexer.store.recreate_collection()
-        return indexer.sync(files, force=args.mode != "backfill", prune=not args.file)
+        return indexer.sync(files, force=args.mode != "backfill", prune=not args.file and not only_supplements)
     except KeyboardInterrupt:
         logger.warning("已中断")
         return 130

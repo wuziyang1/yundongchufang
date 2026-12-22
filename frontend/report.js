@@ -103,6 +103,8 @@ const weekTitle = (week) => `第${WEEK_NUMERALS[week - 1] || week}周`;
 
 /* 动作详情弹层的分段：知识库动作条目按原书小标题拆出的各段 */
 const DETAIL_SECTIONS = [
+  { key: 'focus', label: '专项方向' },
+  { key: 'requirements', label: '练习条件' },
   { key: 'purpose', label: '练习功能' },
   { key: 'start', label: '起始姿势' },
   { key: 'steps', label: '练习步骤' },
@@ -144,6 +146,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const DEFAULT_FORM = {
   name: '孙浩然', gender: '男', age: '13', grade: '初一',
   height: '160.0', weight: '68.5', fhl: '2350',
+  left_vision: '', right_vision: '', left_near_vision: '', right_near_vision: '', spine: '',
   wsm: '9.4', ldty: '172', zwtqq: '3.5', yfzts: '', wsmwfp: '',
   yqm: '5分05秒', bbm: '', ytxs: '1', ywqz: '',
   ...INTAKE_DEFAULTS,
@@ -220,14 +223,15 @@ createApp({
     /* 体检数据：肺活量、视力、脊柱筛查 */
     examRows() {
       const e = this.rawExam;
-      const pair = (l, r) => (l || r ? `左 ${l || '—'} / 右 ${r || '—'}` : '');
       const jz = (e.JZ || '').trim();
       return [
         { label: '肺活量', value: e.FHL, unit: 'ml' },
-        { label: '远视力', value: pair(e.ZYSL, e.YYSL) },
-        { label: '近视力', value: pair(e.ZYJSL, e.YYJSL) },
+        { label: '左眼视力', value: e.ZYSL },
+        { label: '右眼视力', value: e.YYSL },
+        { label: '左眼近视力', value: e.ZYJSL },
+        { label: '右眼近视力', value: e.YYJSL },
         { label: '视力评价', value: e.JSLPJ },
-        { label: '脊柱筛查', value: jz, wide: true, warn: !!jz && !jz.includes('未见异常') },
+        { label: '脊柱筛查', value: jz, wide: true, warn: !!jz && !['正常', '未见异常', '未发现异常', '无异常'].includes(jz) },
       ];
     },
 
@@ -407,6 +411,7 @@ createApp({
           .filter((sec) => sec.text),
         equipment: (d.equipment || []).filter((e) => e && e !== '无').join('、'),
         dosage_hint: d.dosage_hint || '',
+        focus: d.focus || '',
         source: d.source || '',
         key_points: d.key_points || [],
         common_errors: d.common_errors || [],
@@ -650,6 +655,8 @@ createApp({
         physical_exam: {
           XB: f.gender, NL: f.age, SG: f.height, TZ: f.weight,
           FHL: f.fhl, SCHOOL_GRADE: f.grade, UP_TIME: today,
+          ZYSL: f.left_vision, YYSL: f.right_vision,
+          ZYJSL: f.left_near_vision, YYJSL: f.right_near_vision, JZ: f.spine,
         },
         fitness_test: {
           NJ: f.grade, XB: f.gender, SGCJ: f.height, TZCJ: f.weight, FHLCJ: f.fhl,

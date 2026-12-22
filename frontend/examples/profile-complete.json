@@ -1,0 +1,419 @@
+{
+  "record": {
+    "student_id": "demo-complete",
+    "name": "案例一 · 完整体测",
+    "school": "",
+    "physical_exam": {
+      "YEARSTART": "",
+      "YEAREND": "",
+      "XB": "男",
+      "NL": "12",
+      "SG": "145.0",
+      "TZ": "38.2",
+      "FHL": "2300",
+      "ZYSL": "5.0",
+      "YYSL": "5.0",
+      "ZYJSL": "1.0",
+      "YYJSL": "1.0",
+      "JSLPJ": "",
+      "JZ": "未见异常",
+      "UP_TIME": "",
+      "SCHOOL_GRADE": "小学六年级",
+      "TOWN_ID": ""
+    },
+    "fitness_test": {
+      "YEARSTART": "",
+      "YEAREND": "",
+      "NJ": "小学六年级",
+      "XB": "男",
+      "SGCJ": "145.0",
+      "TZCJ": "38.2",
+      "FHLCJ": "2300",
+      "WSMCJ": "9.7",
+      "LDTYCJ": "",
+      "ZWTQQCJ": "14.0",
+      "WSMWFPCJ": "110.0",
+      "YFZTSCJ": "145",
+      "BBMCJ": "",
+      "YWQZCJ": "32",
+      "YQMCJ": "",
+      "YTXSCJ": ""
+    },
+    "health_screening": {
+      "acute_warning": "",
+      "exercise_cardiac_symptoms": "",
+      "family_cardiac_history": "",
+      "medical_restrictions": "",
+      "injury_pain_concussion": "",
+      "current_illness": ""
+    },
+    "goals_and_activity": {
+      "goals": [],
+      "pe_classes_per_week": "",
+      "extracurricular": "",
+      "strength_experience": "",
+      "likes": ""
+    },
+    "training_environment": {
+      "scenes": [],
+      "space": "",
+      "equipment": [],
+      "supervision": "",
+      "weeks": "",
+      "available_time": ""
+    }
+  },
+  "profile": {
+    "student_id": "demo-complete",
+    "name": "案例一 · 完整体测",
+    "generated_at": "2026-12-22T12:00:21+08:00",
+    "versions": {
+      "model": "演示案例",
+      "prompt": "v5.0.0",
+      "knowledge_base": "演示预设"
+    },
+    "basic": {
+      "grade": "小学六年级",
+      "age": 12,
+      "gender": "男",
+      "height_cm": 145.0,
+      "weight_kg": 38.2,
+      "bmi": 18.2,
+      "bmi_evaluation": "正常",
+      "bmi_ref": "S1",
+      "left_vision": "5.0",
+      "right_vision": "5.0",
+      "left_near_vision": "1.0",
+      "right_near_vision": "1.0",
+      "spine": "未见异常"
+    },
+    "fitness_dimensions": [
+      {
+        "dimension": "身体形态",
+        "indicators": [
+          {
+            "name": "体重指数（BMI）",
+            "raw": "18.2",
+            "unit": "千克/米²",
+            "level": "正常",
+            "score": 100,
+            "ref": "S1",
+            "weight": 100.0
+          }
+        ],
+        "level": "正常",
+        "score": 100.0,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "BMI 为 18.2，演示评价为正常，身体形态是当前表现较好的项目。"
+      },
+      {
+        "dimension": "身体机能",
+        "indicators": [
+          {
+            "name": "肺活量",
+            "raw": "2300",
+            "unit": "毫升",
+            "level": "良好",
+            "score": 82,
+            "ref": "S2",
+            "weight": 100.0
+          }
+        ],
+        "level": "良好",
+        "score": 82.0,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "肺活量 2300 毫升，演示单项得分 82 分，达到良好水平。肺活量用于身体机能评价。"
+      },
+      {
+        "dimension": "耐力",
+        "indicators": [
+          {
+            "name": "50米×8往返跑",
+            "raw": "110.0",
+            "unit": "秒",
+            "level": "及格",
+            "score": 78,
+            "ref": "S7",
+            "weight": 80.0
+          },
+          {
+            "name": "一分钟跳绳",
+            "raw": "145",
+            "unit": "次",
+            "level": "良好",
+            "score": 86,
+            "ref": "S5",
+            "weight": 20.0
+          }
+        ],
+        "level": "及格",
+        "score": 79.6,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "往返跑 78 分、跳绳 86 分，分别按 80% 和 20% 加权，耐力评价为 79.6 分。跳绳表现较好，往返跑是影响该项得分的主要项目。"
+      },
+      {
+        "dimension": "速度",
+        "indicators": [
+          {
+            "name": "50米跑",
+            "raw": "9.7",
+            "unit": "秒",
+            "level": "及格",
+            "score": 68,
+            "ref": "S3",
+            "weight": 100.0
+          }
+        ],
+        "level": "及格",
+        "score": 68.0,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "50米跑 9.7 秒，演示单项得分 68 分。与其他身体素质相比，速度是当前较明显的短板。"
+      },
+      {
+        "dimension": "柔韧",
+        "indicators": [
+          {
+            "name": "坐位体前屈",
+            "raw": "14.0",
+            "unit": "厘米",
+            "level": "优秀",
+            "score": 90,
+            "ref": "S4",
+            "weight": 100.0
+          }
+        ],
+        "level": "优秀",
+        "score": 90.0,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "坐位体前屈 14.0 厘米，演示单项得分 90 分，是身体素质中表现最好的项目。"
+      },
+      {
+        "dimension": "爆发力",
+        "indicators": [
+          {
+            "name": "50米跑",
+            "raw": "9.7",
+            "unit": "秒",
+            "level": "及格",
+            "score": 68,
+            "ref": "S3",
+            "weight": 60.0
+          },
+          {
+            "name": "一分钟跳绳",
+            "raw": "145",
+            "unit": "次",
+            "level": "良好",
+            "score": 86,
+            "ref": "S5",
+            "weight": 40.0
+          }
+        ],
+        "level": "及格",
+        "score": 75.2,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "间接评价，仅供参考。50米跑 68 分、跳绳 86 分，按 60% 和 40% 加权后为 75.2 分。当前结果由短跑与跳绳表现间接推算。"
+      },
+      {
+        "dimension": "力量",
+        "indicators": [
+          {
+            "name": "一分钟仰卧起坐",
+            "raw": "32",
+            "unit": "次",
+            "level": "及格",
+            "score": 74,
+            "ref": "S6",
+            "weight": 80.0
+          },
+          {
+            "name": "一分钟跳绳",
+            "raw": "145",
+            "unit": "次",
+            "level": "良好",
+            "score": 86,
+            "ref": "S5",
+            "weight": 20.0
+          }
+        ],
+        "level": "及格",
+        "score": 76.4,
+        "coverage": 100.0,
+        "missing": [],
+        "basis": "仰卧起坐 74 分、跳绳 86 分，按 80% 和 20% 加权后为 76.4 分。仰卧起坐对该项评价的影响更大。"
+      }
+    ],
+    "overall": {
+      "level": "良好",
+      "score": 81.1,
+      "standard_score": 81.1,
+      "bonus": 0,
+      "score_basis": "演示预设单项得分按小学六年级国标项目权重加权，标准分 81.1 分，附加分 0 分。",
+      "score_source": "演示预设单项分数，项目权重沿用当前计算方案",
+      "beijing_exam": {
+        "score": 10
+      },
+      "summary": "本案例的综合得分为 81.1 分，达到良好水平。身体形态和柔韧表现较好，速度相对偏低，耐力与力量处于及格水平。",
+      "strengths": [
+        "BMI 演示评价正常。",
+        "柔韧单项 90 分，身体机能 82 分。"
+      ],
+      "weaknesses": [
+        {
+          "rank": 1,
+          "dimension": "速度",
+          "reason": "50米跑单项 68 分，为当前身体素质中最低项。"
+        },
+        {
+          "rank": 2,
+          "dimension": "爆发力",
+          "reason": "间接评价 75.2 分，主要受短跑项目得分影响。"
+        }
+      ],
+      "score_items": [
+        {
+          "name": "体重指数（BMI）",
+          "score": 100,
+          "weight": 15,
+          "contribution": 15.0,
+          "bonus": 0
+        },
+        {
+          "name": "肺活量",
+          "score": 82,
+          "weight": 15,
+          "contribution": 12.3,
+          "bonus": 0
+        },
+        {
+          "name": "50米跑",
+          "score": 68,
+          "weight": 20,
+          "contribution": 13.6,
+          "bonus": 0
+        },
+        {
+          "name": "坐位体前屈",
+          "score": 90,
+          "weight": 10,
+          "contribution": 9.0,
+          "bonus": 0
+        },
+        {
+          "name": "一分钟跳绳",
+          "score": 86,
+          "weight": 10,
+          "contribution": 8.6,
+          "bonus": 0
+        },
+        {
+          "name": "一分钟仰卧起坐",
+          "score": 74,
+          "weight": 20,
+          "contribution": 14.8,
+          "bonus": 0
+        },
+        {
+          "name": "50米×8往返跑",
+          "score": 78,
+          "weight": 10,
+          "contribution": 7.8,
+          "bonus": 0
+        }
+      ]
+    },
+    "health_focus": [],
+    "assessment": [
+      {
+        "id": "S1",
+        "key": "BMI",
+        "name": "体重指数（BMI）",
+        "raw": "18.2",
+        "unit": "千克/米²",
+        "score": 100,
+        "level": "正常",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S2",
+        "key": "FHLCJ",
+        "name": "肺活量",
+        "raw": "2300",
+        "unit": "毫升",
+        "score": 82,
+        "level": "良好",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S3",
+        "key": "WSMCJ",
+        "name": "50米跑",
+        "raw": "9.7",
+        "unit": "秒",
+        "score": 68,
+        "level": "及格",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S4",
+        "key": "ZWTQQCJ",
+        "name": "坐位体前屈",
+        "raw": "14.0",
+        "unit": "厘米",
+        "score": 90,
+        "level": "优秀",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S5",
+        "key": "YFZTSCJ",
+        "name": "一分钟跳绳",
+        "raw": "145",
+        "unit": "次",
+        "score": 86,
+        "level": "良好",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S6",
+        "key": "YWQZCJ",
+        "name": "一分钟仰卧起坐",
+        "raw": "32",
+        "unit": "次",
+        "score": 74,
+        "level": "及格",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      },
+      {
+        "id": "S7",
+        "key": "WSMWFPCJ",
+        "name": "50米×8往返跑",
+        "raw": "110.0",
+        "unit": "秒",
+        "score": 78,
+        "level": "及格",
+        "basis": "演示预设成绩与单项分数，用于查看页面及加权关系，未经在线国标评分表核验。",
+        "source": "界面演示预设"
+      }
+    ],
+    "assessment_notes": [],
+    "knowledge_base": {
+      "available": false,
+      "fingerprint": ""
+    },
+    "disclaimer": "本页为虚构演示案例。成绩、单项分数及解释文字均为预设，仅用于查看页面效果，不代表真实学生，也未经在线国标评分表核验。"
+  },
+  "screening": null
+}

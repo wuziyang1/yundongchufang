@@ -1,44 +1,140 @@
 /* ===========================================================
    健康档案理解报告 · report.css 的补充样式
    版式与运动处方报告保持一致（同一套变量与区块类），
-   这里只放画像特有：五维卡片 / 关注点 / 追问列表。
+   这里只放画像特有：体质评价卡片 / 关注点 / 追问列表。
    =========================================================== */
 
-/* ---------- 2 体质六维卡片 ---------- */
-.dim-grid {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+/* ---------- 2 体质健康评价卡片 ---------- */
+.fitness-summary { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.fitness-stat {
+  flex: 1 1 240px; min-width: 0; padding: 10px 14px;
+  background: #f1f8f5; border: 1px solid #d2e7dd; border-radius: 8px;
+  display: flex; flex-direction: column; gap: 4px; color: var(--ink-2);
+  font-size: var(--fs-sm); break-inside: avoid;
 }
+.fitness-score { font-size: var(--fs-lg); font-weight: 700; color: var(--green, #15724b); }
+button.fitness-score {
+  padding: 0; border: 0; background: none; text-align: left; cursor: pointer;
+  font-family: inherit; text-decoration: underline dotted; text-underline-offset: 3px;
+}
+.fitness-stat small { color: var(--ink-3); font-size: var(--fs-xs); }
+.fitness-stat small a, .dim-legacy a { color: var(--blue); }
+/* 三个同级大类，指标与解释在组内逐行展开。 */
+.dimension-caption { margin: 2px 0 10px; color: var(--ink-3); font-size: var(--fs-xs); }
+.dim-group {
+  display: grid; grid-template-columns: 142px minmax(0, 1fr);
+  border: 1px solid #dbe5ec; border-radius: 10px; overflow: hidden; background: #fff;
+}
+.dim-group + .dim-group { margin-top: 12px; }
+.dim-group-title {
+  margin: 0; padding: 20px 10px; display: flex; justify-content: center; align-items: flex-start; gap: 7px;
+  font-size: var(--fs-body); line-height: 24px; font-weight: 600; color: #17745b; background: #eff8f4;
+}
+.dim-group-title svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.dim-grid { min-width: 0; padding: 0 18px; }
 .dim-card {
-  border: 1px solid #d5e3f5; border-radius: 8px;
-  background: #fbfdff; padding: 12px 14px;
-  min-width: 0;
+  display: grid; grid-template-columns: 78px minmax(0, 1fr) 132px; gap: 9px 16px;
+  padding: 18px 0; min-width: 0; break-inside: avoid;
 }
-.dim-head { display: flex; align-items: center; gap: 8px; }
-.dim-head strong { font-size: var(--fs-lg); }
-.dim-head .lv-badge { margin-left: auto; }
-.dim-bar {
-  height: 8px; border-radius: 4px; background: #e6edf7;
-  overflow: hidden; margin: 9px 0 7px;
-}
-.dim-bar i { display: block; height: 100%; border-radius: 4px; }
-.dim-bar i.bar-exc { background: linear-gradient(90deg, #15724b, #27a06b); }
-.dim-bar i.bar-good { background: linear-gradient(90deg, #2561b4, #2f7fe0); }
-.dim-bar i.bar-pass { background: linear-gradient(90deg, #b06310, #ef8b2a); }
-.dim-bar i.bar-fail { background: linear-gradient(90deg, #bb3326, #d9534f); }
-.dim-bar i.bar-na { background: #c6ccd4; }
-
-.dim-ind {
-  display: flex; flex-wrap: wrap; gap: 4px 16px;
-  font-size: var(--fs-sm); color: var(--ink-2);
-}
-.dim-ind > span { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.dim-ind b { color: var(--ink); font-weight: 600; }
-.dim-ind em { font-style: normal; color: var(--ink-3); }
-/* 单项得分徽标：点击弹出国标查表依据 */
-.dim-ind .lv-badge { margin-left: 1px; }
-.dim-ind .dim-miss { color: var(--ink-3); }
+.dim-card + .dim-card { border-top: 1px solid #e2e9ef; }
+.dim-name { font-size: var(--fs-body); font-weight: 600; line-height: 26px; }
+.dim-result { display: flex; align-items: center; justify-content: flex-end; gap: 10px; align-self: start; min-height: 26px; }
+.dim-result > strong { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; line-height: 26px; }
+.dim-result small { font-size: var(--fs-xs); font-weight: 400; color: var(--ink-3); margin-left: 3px; }
+.dim-result .lv-badge { font-size: var(--fs-xs); margin: 0; white-space: nowrap; }
+.dim-group .dim-plot { margin: 0; min-width: 0; }
+.dim-group .dim-plot.area-compact { margin: 0; }
+.dimension-meter { display: flex; gap: 3px; height: 10px; margin: 8px 0 9px; border-radius: 4px; overflow: hidden; }
+.dimension-segment { flex-basis: 0; min-width: 0; background: #e5edf6; }
+.dimension-segment i { display: block; height: 100%; background: #5485bf; }
+.dimension-details { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 16px; font-size: var(--fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
+.dimension-entry { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; }
+.dimension-test { color: var(--ink-2); font-weight: 500; }
+.dimension-weight { color: #245f9a; font-weight: 600; }
+.dimension-raw, .dimension-original { color: var(--ink-3); }
+.dimension-original { flex-basis: 100%; }
+.dimension-ref { color: #245f9a; font: inherit; font-weight: 500; padding: 0; border: 0; background: none; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.dimension-ref:hover { color: var(--blue); }
+.dim-coverage { grid-column: 2 / -1; margin: 0; color: var(--ink-3); font-size: var(--fs-xs); line-height: 1.6; overflow-wrap: anywhere; }
+.dim-basis { grid-column: 2 / -1; display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 8px 11px; border-radius: 6px; background: #f5f8fc; color: #526580; font-size: var(--fs-sm); line-height: 1.6; }
+.dim-basis p { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.dim-bar { height: 10px; margin: 8px 0 9px; border-radius: 4px; background: #e5edf6; }
+.dim-empty { color: var(--ink-3); font-size: var(--fs-xs); }
+.dim-legacy { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--ink-3); }
+.dim-group-legacy { grid-template-columns: 1fr; }
 .info-grid .f .lv-badge { align-self: center; margin-left: 0; }
-.dim-basis { margin: 7px 0 0; font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.6; }
+@media screen and (max-width: 1000px) {
+  .dim-group { grid-template-columns: 118px minmax(0, 1fr); }
+  .dim-group-legacy { grid-template-columns: 1fr; }
+  .dim-grid { padding: 0 12px; }
+  .dim-card { gap: 9px 12px; grid-template-columns: 70px minmax(0, 1fr) 124px; }
+  .dimension-entry { max-width: 100%; }
+}
+@media screen and (max-width: 700px) {
+  .dim-group { display: block; }
+  .dim-group-title { justify-content: flex-start; padding: 9px 12px; }
+  .dim-card { grid-template-columns: 1fr auto; gap: 8px; padding: 13px 0; }
+  .dim-name { grid-column: 1; grid-row: 1; }
+  .dim-result { grid-column: 2; grid-row: 1; }
+  .dim-plot { grid-column: 1 / -1; grid-row: 2; }
+  .dim-coverage, .dim-basis { grid-column: 1 / -1; }
+  .dim-basis { flex-direction: column; gap: 2px; }
+  .dimension-meter { margin-top: 2px; }
+  .dimension-details { gap: 6px 12px; }
+}
+@media print {
+  .dim-group { overflow: visible; grid-template-columns: 96px minmax(0, 1fr); }
+  .dim-group-legacy { grid-template-columns: 1fr; }
+  .dim-grid { padding: 0 10px; }
+  .dim-card { grid-template-columns: 58px minmax(0, 1fr) 98px; padding: 12px 0; gap: 6px 10px; }
+  .dim-basis { padding: 5px 8px; }
+}
+
+/* 国标面积图与按权重分段的身体素质横条。 */
+.fitness-composition { margin-bottom: 14px; padding: 13px 14px; background: #fbfdff; border: 1px solid #d5e3f5; border-radius: 8px; break-inside: avoid; }
+.score-chart-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.score-chart-heading strong { color: var(--ink); font-size: var(--fs-body); }
+.score-chart-heading > span { font-size: var(--fs-sm); color: var(--ink-3); }
+.composition-formula b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.composition-caption { color: var(--ink-3); font-size: var(--fs-xs); margin: 1px 0 4px; }
+.weighted-area { margin: 9px 0 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.area-scroll { overflow-x: auto; }
+.area-graph { --plot-height: 124px; display: flex; align-items: flex-start; padding-top: 8px; }
+.area-graph.area-many { min-width: 550px; }
+.area-axis { flex: 0 0 32px; display: block; position: relative; height: var(--plot-height); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.area-axis span { display: block; position: absolute; right: 5px; transform: translateY(-50%); }
+.area-axis span:nth-child(1) { top: 0; }
+.area-axis span:nth-child(2) { top: 20%; }
+.area-axis span:nth-child(3) { top: 40%; }
+.area-axis span:nth-child(4) { top: 100%; }
+.area-series { flex: 1; display: flex; min-width: 0; }
+.area-item { flex-basis: 0; min-width: 0; text-align: center; flex-shrink: 0; }
+.area-plot { height: var(--plot-height); position: relative; overflow: hidden; background: #e5edf6; border-right: 1px solid white; border-top: 1px solid #c8d9ea; border-bottom: 1px solid #b1c9e1; }
+.area-plot::after { content: ''; position: absolute; left: 0; right: 0; top: 20%; height: 20%; border-top: 1px dashed #829fbc65; border-bottom: 1px dashed #829fbc65; pointer-events: none; }
+.area-item:first-child .area-plot { border-radius: 7px 0 0 0; }
+.area-item:last-child .area-plot { border-radius: 0 7px 0 0; border-right: 0; }
+.area-item:only-child .area-plot { border-radius: 7px 7px 0 0; }
+.area-fill { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(180deg, #5c91ca, #3272ad); }
+.area-score-label { position: absolute; z-index: 1; inset: 0; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.area-score-label > * { color: #234c73; font-weight: 700; line-height: 1.25; background: #f7fbffeb; border: 0; border-radius: 4px; padding: 3px 7px; font-size: var(--fs-body); white-space: nowrap; }
+.area-score-label small { font-size: 11px; margin-left: 2px; font-weight: 500; }
+.area-score-button { cursor: pointer; font-family: inherit; }
+.area-score-button:hover { background: #fff; text-decoration: underline dotted; text-underline-offset: 3px; }
+.area-no-score { color: var(--ink-3); font-size: var(--fs-xs); }
+.area-unmeasured, .area-key.missing { background: repeating-linear-gradient(135deg, #e6e9ee 0 5px, #f3f5f7 5px 10px); }
+.area-item-label { padding: 5px 2px 0; line-height: 1.35; display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 2px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.area-item-label > strong { font-size: var(--fs-xs); font-weight: 600; color: var(--ink); }
+.area-weight { color: #245f9a; font-weight: 700; font-size: var(--fs-xs); }
+.area-raw { color: var(--ink-3); font-size: var(--fs-xs); }
+.area-legend { margin: 8px 0 0 32px; display: flex; flex-wrap: wrap; gap: 4px 13px; font-size: 12px; color: var(--ink-3); }
+.area-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.area-key { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 2px; }
+.area-key.earned { background: #3272ad; }
+.area-key.potential { background: #e5edf6; border: 1px solid #c8d9ea; }
+@media screen and (max-width: 520px) {
+  .area-graph.area-many { min-width: 520px; }
+  .fitness-composition { padding: 12px 9px; }
+}
 
 /* ---------- 3 综合评价 ---------- */
 /* 标题栏里的综合等级与学年总分：点击弹出总分的算式 */
@@ -142,3 +238,19 @@
   .dim-grid, .focus-grid { grid-template-columns: 1fr; }
   .weak-list li { flex-direction: column; gap: 3px; }
 }
+
+/* 明确标识独立的界面演示，不写入学生档案。 */
+.profile-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 10px 16px; background: #eef5fc; border-bottom: 1px solid #d5e3f5; color: var(--ink-2); font-size: var(--fs-xs); }
+.profile-demo a { color: #245f9a; text-underline-offset: 3px; }
+.profile-demo a[aria-current="page"] { font-weight: 700; }
+@media print { .profile-demo { display: none; } }
+
+/* 原始体检记录独立展示，不混入体质评分。 */
+.health-observations { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line); }
+.health-observations h4 { margin: 0 0 8px; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; }
+.health-observations dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 18px; margin: 0; }
+.health-observations dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; min-width: 0; }
+.health-observations dt { color: var(--ink-3); font-size: var(--fs-sm); }
+.health-observations dd { margin: 0; font-size: var(--fs-sm); color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.health-observations .wide { grid-column: 1 / -1; }
+@media screen and (max-width: 700px) { .health-observations dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

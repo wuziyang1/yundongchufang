@@ -132,3 +132,16 @@ drop_lines = [
     '^\d{1,2}\.\s+[A-Z][a-zA-Z]+ [A-Z]',
     '^[A-Z]{2,10}\s*（公式',
 ]
+
+# 项目自编补充手册，正文中每个练习另列适用学段
+[[doc]]
+match = "下肢爆发力专项训练手册.pdf"
+kind = "训练手册"
+exercise_prefix = "LP"
+drop_lines = ['^专项训练补充材料', '^参考依据', '^项目编写']
+
+[[doc]]
+match = "球类专项训练手册.pdf"
+kind = "训练手册"
+exercise_prefix = "BL"
+drop_lines = ['^专项训练补充材料', '^参考依据', '^项目编写']

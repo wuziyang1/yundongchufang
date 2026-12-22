@@ -61,11 +61,11 @@ class Settings:
     # 重排关闭或不可用时退回向量相似度把关（COSINE），把关能力弱一些
     kb_dense_min_score: float = float(os.getenv("KB_DENSE_MIN_SCORE", "0.72"))
 
-    # 可选动作的筛选：学生不填器材清单，按家庭与校园普遍可得的器材过滤（徒手动作始终可用）；
+    # 可选动作的筛选：系统允许的器材范围，专项练习还要匹配学生实际器材；
     # 器材名以知识库训练手册里的写法为准
     kb_equipment: list[str] = [
         item.strip()
-        for item in os.getenv("KB_EQUIPMENT", "瑜伽垫,垫子,标志线,标志碟,锥形筒").split(",")
+        for item in os.getenv("KB_EQUIPMENT", "瑜伽垫,垫子,标志线,标志碟,锥形筒,篮球,足球,高度标志物").split(",")
         if item.strip()
     ]
     # 写进 prompt 的动作条数上限；超出时优先保留针对短板检索到的动作，其余按素质类别均衡取

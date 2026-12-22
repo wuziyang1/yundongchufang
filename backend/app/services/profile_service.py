@@ -1,7 +1,7 @@
 """档案理解服务：原始档案 → 体质画像。
 
-体测成绩的得分与等级、体质六维的等级、学年总分与综合等级，由代码按知识库里的
-《国家学生体质健康标准》查表得到（与处方用的是同一份查表结果）；模型只写解读文字：
+单项得分、等级和学年总分按知识库里的《国家学生体质健康标准》查表（与处方共用）；
+七项画像评分按项目权重计算，北京中考赋分按国标总分折算。模型只写解读文字：
 各维度的说明、综合评价、优势与短板排序、健康关注点。模型输出里不含等级字段，
 等级由代码填进结果，所以画像与处方对同一个学生的评定不会不一致。
 
@@ -21,6 +21,7 @@ from app.llm.provider import LLMError, LLMServiceError, extract_json, get_provid
 from app.prompts import profile as prompt
 from app.schemas.profile import ProfileResult
 from app.schemas.record import HealthRecord
+from app.services.health_observations import observation_values
 from app.services import profile_grading
 from app.services.common import current_versions, now_iso
 from app.services.data_loader import save_profile_result
@@ -73,7 +74,7 @@ def validate_payload(payload: dict[str, Any], grading: Grading) -> list[str]:
     for item in _weaknesses(payload):
         name = str(item.get("dimension") or "").strip()
         if name not in dimensions:
-            problems.append(f"weaknesses 的 dimension「{name}」不是体质六维的名称")
+            problems.append(f"weaknesses 的 dimension「{name}」不是体质七项的名称")
         elif grading.available and (reason := grading.not_weak_reason(dimensions[name])):
             problems.append(f"「{name}」{reason}，不应列为短板")
     if len(_weaknesses(payload)) > MAX_WEAKNESSES:
@@ -101,7 +102,24 @@ def _basic(record: HealthRecord, grading: Grading) -> dict[str, Any]:
         "bmi": value,
         "bmi_evaluation": bmi.item.level if bmi else "",
         "bmi_ref": bmi.id if bmi else "",
+        **observation_values(exam.model_dump()),
     }
+
+
+def _score_items(assessment: standards.Assessment) -> list[dict[str, Any]]:
+    """按国标总分的必测项目与权重返回计分明细，缺测项目保留空成绩。"""
+    scored = {item.name: item for item in assessment.items}
+    rows = []
+    for name, weight in assessment.weights.items():
+        item = scored.get(name)
+        rows.append({
+            "name": name,
+            "score": item.score if item else None,
+            "weight": weight,
+            "contribution": round(item.score * weight / 100, 2) if item else None,
+            "bonus": item.bonus if item else 0,
+        })
+    return rows
 
 
 def _assemble(payload: dict[str, Any], *, record: HealthRecord, grading: Grading) -> ProfileResult:
@@ -129,6 +147,7 @@ def _assemble(payload: dict[str, Any], *, record: HealthRecord, grading: Grading
                 "dimension": dimension.name,
                 "level": dimension.level,
                 "score": dimension.score,
+                "coverage": dimension.coverage,
                 "indicators": [
                     {
                         "name": fact.item.name,
@@ -137,11 +156,12 @@ def _assemble(payload: dict[str, Any], *, record: HealthRecord, grading: Grading
                         "level": fact.item.level,
                         "score": fact.item.score,
                         "ref": fact.id,
+                        "weight": weight,
                     }
-                    for fact in dimension.facts
+                    for fact, weight in zip(dimension.facts, dimension.weights)
                 ],
                 "missing": [item.text for item in dimension.missing],
-                "basis": notes.get(dimension.name, ""),
+                "basis": ("间接评价，仅供参考。" if dimension.indirect else "") + notes.get(dimension.name, ""),
             }
             for dimension in grading.dimensions
         ],
@@ -152,6 +172,8 @@ def _assemble(payload: dict[str, Any], *, record: HealthRecord, grading: Grading
             "bonus": assessment.bonus,
             "score_basis": assessment.total_basis or "；".join(assessment.skipped),
             "score_source": assessment.total_source,
+            "score_items": _score_items(assessment),
+            "beijing_exam": profile_grading.beijing_exam(assessment),
             "summary": str(overall.get("summary") or ""),
             "strengths": [str(item) for item in overall.get("strengths") or [] if str(item).strip()],
             "weaknesses": weaknesses,
@@ -206,7 +228,7 @@ async def stream_profile(record: HealthRecord) -> AsyncIterator[tuple[str, Any]]
         if provider.name != "mock":
             yield ("error", f"知识库不可用，无法按国标评分表评定体质：{exc}")
             return
-        # mock 模式只为离线联调页面：没有知识库也放行，六维全部「数据不足」
+        # mock 模式只为离线联调页面：没有知识库也放行，七项全部「数据不足」
         grading = profile_grading.offline(record_view)
     if grading.available:
         yield ("status", _grading_summary(grading))

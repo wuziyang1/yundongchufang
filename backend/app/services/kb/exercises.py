@@ -93,8 +93,11 @@ class Exercise:
         summary = self.purpose or self.body
         if summary:
             parts.append(summary if len(summary) <= _PURPOSE_MAX_CHARS else summary[:_PURPOSE_MAX_CHARS] + "…")
+        if focus := self.fields.get("focus"):
+            parts.extend([focus, self.fields.get("requirements", "")])
         if hint := self.dosage_hint:
-            parts.append(f"原书用量：{hint}")
+            label = "示例用量" if focus else "原书用量"
+            parts.append(f"{label}：{hint}")
         return "｜".join(parts)
 
     def detail(self) -> dict[str, Any]:
@@ -105,6 +108,9 @@ class Exercise:
             "category": self.category,
             "equipment": self.equipment,
             "purpose": self.purpose,
+            "stages": self.stages,
+            "focus": self.fields.get("focus", ""),
+            "requirements": self.fields.get("requirements", ""),
             "start": self.fields.get("start", ""),
             "steps": self.fields.get("steps", "") or self.body,
             "tips": self.fields.get("tips", ""),
@@ -160,7 +166,22 @@ def catalog() -> dict[str, Exercise]:
     return result
 
 
-def candidates(stage: str | None) -> list[Exercise]:
+def _meets_requirements(exercise: Exercise, stage: str | None, env: dict[str, Any]) -> bool:
+    """补充手册的器材、空间、指导条件须有档案支持。旧手册沿用原有筛选。"""
+    if not exercise.fields.get("requirements"):
+        return True
+    if stage is None or not set(exercise.equipment).issubset(env.get("equipment") or []):
+        return False
+    supervisor = env.get("supervision")
+    conditions = {
+        "专业指导": supervisor in ("体育教师", "专业教练"),
+        "有人指导": supervisor in ("家长陪同", "体育教师", "专业教练"),
+        "较大空间": env.get("space") == "较大",
+    }
+    return all(conditions.get(req, False) for req in exercise.fields["requirements"].split("、"))
+
+
+def candidates(stage: str | None, environment: dict[str, Any] | None = None) -> list[Exercise]:
     """候选集：适用于该学段、一个人能完成、所需器材都在可得器材清单内的动作。"""
     allowed = set(settings.kb_equipment)
     return [
@@ -169,6 +190,7 @@ def candidates(stage: str | None) -> list[Exercise]:
         if exercise.group == "单人"
         and all(item in allowed for item in exercise.equipment)
         and (stage is None or not exercise.stages or stage in exercise.stages)
+        and _meets_requirements(exercise, stage, environment or {})
     ]
 
 
@@ -203,6 +225,12 @@ def trim(pool: list[Exercise], keep_first: list[str]) -> list[Exercise]:
         return pool
     by_code = {exercise.code: exercise for exercise in pool}
     picked: dict[str, Exercise] = {code: by_code[code] for code in keep_first if code in by_code}
+    # 专项练习数量小，筛选后保留，避免按原书顺序截断时篮球、足球等始终排不到。
+    for exercise in pool:
+        if len(picked) >= limit:
+            break
+        if exercise.fields.get("focus"):
+            picked[exercise.code] = exercise
     groups: dict[str, list[Exercise]] = {}
     for exercise in pool:
         if exercise.code not in picked:

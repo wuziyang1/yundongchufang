@@ -21,7 +21,74 @@ const EMPTY_PROFILE = {
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
+/* 国标总分用面积图；身体素质用按权重分段的横条。
+   段宽由权重决定，标注均为国标单项得分。 */
+const ScoreAreaChart = {
+  props: { items: { type: Array, required: true }, compact: Boolean },
+  emits: ['select'],
+  methods: {
+    number(value) { return value == null ? '—' : Number(value.toFixed(2)); },
+    shortName(name) {
+      const names = {
+        '体重指数（BMI）': 'BMI', '一分钟跳绳': '跳绳', '一分钟仰卧起坐': '仰卧起坐',
+        '坐位体前屈': '体前屈', '50米×8往返跑': '50×8 往返跑',
+      };
+      return names[name] || name;
+    },
+    label(item) {
+      const score = item.score == null ? '缺测' : item.score + ' 分';
+      return `${item.name} · ${score} · 权重 ${this.number(item.weight)}%`;
+    },
+    fillSize(score) { return `${Math.max(0, Math.min(100, score ?? 0))}%`; },
+  },
+  template: `
+    <figure class="weighted-area" :class="{ 'area-compact': compact }"
+            :aria-label="compact ? '加权评分条：每段宽度为权重，填充长度为单项得分' : '国标得分构成：每段宽度为国标权重，高度为单项得分'">
+      <template v-if="compact">
+        <div class="dimension-meter" aria-hidden="true">
+          <div v-for="item in items" :key="item.name" class="dimension-segment" :style="{ flexGrow: item.weight }">
+            <i :style="{ width: fillSize(item.score) }"></i>
+          </div>
+        </div>
+        <figcaption class="dimension-details">
+          <div v-for="item in items" :key="item.name" class="dimension-entry">
+            <span class="dimension-test">{{ item.name }}</span>
+            <span class="dimension-weight" v-if="items.length > 1 || item.originalWeight < 100">{{ number(item.weight) }}%</span>
+            <span class="dimension-raw">{{ item.raw || '—' }}<span v-if="!item.ref && item.score != null"> · {{ item.score }} 分</span></span>
+            <button v-if="item.ref && item.score != null" type="button" class="dimension-ref" @click="$emit('select', item.ref)" :aria-label="item.name + ' ' + item.score + '分，查看查表依据'">{{ item.score }} 分</button>
+            <span v-if="item.originalWeight != null && Math.abs(item.originalWeight - item.weight) > 0.01" class="dimension-original">原权重 {{ number(item.originalWeight) }}%</span>
+          </div>
+        </figcaption>
+      </template>
+      <div v-else class="area-scroll">
+        <div class="area-graph" :class="{ 'area-many': items.length > 3 }">
+          <div v-if="!compact" class="area-axis" aria-hidden="true"><span>100</span><span>80</span><span>60</span><span>0</span></div>
+          <div class="area-series">
+            <div class="area-item" v-for="item in items" :key="item.name" :style="{ flexGrow: item.weight }" :title="label(item)">
+              <div class="area-plot" :class="{ 'area-unmeasured': item.score == null }">
+                <div v-if="item.score != null" class="area-fill" :style="compact ? { width: fillSize(item.score) } : { height: fillSize(item.score) }" aria-hidden="true"></div>
+                <div class="area-score-label">
+                  <button v-if="item.ref && item.score != null" type="button" class="area-score-button" @click="$emit('select', item.ref)" :aria-label="item.name + ' ' + item.score + '分，查看查表依据'">{{ item.score }}<small>分</small></button>
+                  <span v-else-if="item.score != null" class="area-score-number">{{ item.score }}<small>分</small></span>
+                  <span v-else class="area-no-score">缺测</span>
+                </div>
+              </div>
+              <div class="area-item-label">
+                <strong>{{ shortName(item.name) }}</strong>
+                <span class="area-weight">{{ number(item.weight) }}%</span>
+                <span v-if="item.raw" class="area-raw">{{ item.raw }}</span>
+                <span v-if="item.originalWeight != null && item.originalWeight !== item.weight" class="area-raw">原权重 {{ number(item.originalWeight) }}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption v-if="!compact" class="area-legend"><span><i class="area-key earned"></i>已得分</span><span><i class="area-key potential"></i>未获得分</span><span v-if="items.some(item => item.score == null)"><i class="area-key missing"></i>缺测</span></figcaption>
+    </figure>`,
+};
+
 createApp({
+  components: { ScoreAreaChart },
   mixins: [AiPanelMixin],
 
   data() {
@@ -29,6 +96,7 @@ createApp({
       profile: clone(EMPTY_PROFILE),
       // 这份报告是谁的：学号由首页带在地址里（?id=），档案原文用来在工具条上显示是哪名学生
       selectedId: '',
+      demoCase: '',
       record: null,
       // 健康筛查不通过时的结论：只影响运动处方，档案理解报告照常生成
       screening: null,
@@ -58,7 +126,28 @@ createApp({
       return [this.record.name, ...who].filter(Boolean).join(' · ');
     },
     basic() { return this.profile.basic || {}; },
+    observationRows() {
+      const exam = (this.record && this.record.physical_exam) || {};
+      return [
+        ['左眼视力', 'left_vision', 'ZYSL'], ['右眼视力', 'right_vision', 'YYSL'],
+        ['左眼近视力', 'left_near_vision', 'ZYJSL'], ['右眼近视力', 'right_near_vision', 'YYJSL'],
+        ['脊柱', 'spine', 'JZ'],
+      ].map(([label, key, raw]) => ({ label, value: String(this.basic[key] || exam[raw] || '').trim() || '未提供', wide: key === 'spine' }));
+    },
     dims() { return this.profile.fitness_dimensions || []; },
+    legacyDimensions() {
+      return this.dims.length > 0 && !this.dims.some((d) => d.dimension === '身体机能');
+    },
+    dimGroups() {
+      if (this.legacyDimensions) return [{ name: '', dimensions: this.dims }];
+      const basicNames = ['身体形态', '身体机能'];
+      return [
+        { name: '身体形态', icon: 'M4 4h16v16H4z M8 10q4-4 8 0 M12 12l2-3', dimensions: this.dims.filter((d) => d.dimension === '身体形态') },
+        { name: '身体机能', icon: 'M12 3v8m0-3-4 5m4-5 4 5M9 6C5 7 2 15 3 19c1 2 6 0 7-2v-5m5-6c4 1 7 9 6 13-1 2-6 0-7-2v-5', dimensions: this.dims.filter((d) => d.dimension === '身体机能') },
+        { name: '身体素质', icon: 'M2 12h5l3-8 4 16 3-8h5', dimensions: this.dims.filter((d) => !basicNames.includes(d.dimension)) },
+      ].filter((group) => group.dimensions.length);
+    },
+    regenerateHref() { return `/profile?id=${encodeURIComponent(this.selectedId)}&run=1`; },
     overall() { return this.profile.overall || { strengths: [], weaknesses: [] }; },
     focus() { return this.profile.health_focus || []; },
 
@@ -85,9 +174,8 @@ createApp({
         const o = this.overall;
         return {
           id: '总分',
-          title: o.score != null
-            ? `学年总分 ${o.score}（标准分 ${o.standard_score} + 附加分 ${o.bonus || 0}）`
-            : '学年总分：未计算',
+          title: '国标体质综合计分',
+
           sub: o.score_source || '',
           level: o.level,
           badge: o.level,
@@ -115,6 +203,12 @@ createApp({
 
     // 本页由首页带学号进入：?id=学号 查看已有的档案理解报告，再带 run=1 则立即生成
     const params = new URLSearchParams(location.search);
+    const demo = params.get('demo');
+    if (demo === 'complete' || demo === 'missing') {
+      this.demoCase = demo;
+      this.loadDemo();
+      return;
+    }
     const id = params.get('id') || '';
     if (!id) {
       location.replace('/');
@@ -132,6 +226,21 @@ createApp({
   },
 
   methods: {
+    /* 演示数据独立于正式档案与留档接口，复用同一套报告组件。 */
+    async loadDemo() {
+      this.loading = true;
+      try {
+        const res = await fetch('/static/examples/profile-' + this.demoCase + '.json');
+        if (!res.ok) throw new Error('演示数据载入失败');
+        const data = await res.json();
+        this.record = data.record;
+        this.applyProfile(data.profile);
+      } catch (err) {
+        this.error = String(err);
+      } finally {
+        this.loading = false;
+      }
+    },
     fetchRecord() {
       fetch(`/api/v1/students/${this.selectedId}`)
         .then((r) => (r.ok ? r.json() : null))
@@ -282,16 +391,20 @@ createApp({
       if (s) return { cls: 'lv-pass bar-pass', width: '60%' };
       return { cls: '', width: '0%' };
     },
-    /* 维度进度条：有得分按得分画，旧版留档按等级估 */
-    dimWidth(d) {
-      if (d.score != null) return `${Math.max(4, Math.min(100, d.score))}%`;
-      return this.levelMeta(d.level).width;
+    dimensionLabel(d) {
+      return { '身体形态': '体重指数', '身体机能': '肺活量' }[d.dimension] || d.dimension;
     },
-    /* 维度徽标：一个项目时项目徽标已带得分，这里只写等级；多个项目加权平均时带上维度得分 */
-    dimBadge(d) {
-      if (!d.level) return '—';
-      return d.score != null && (d.indicators || []).length > 1 ? `${d.level} · ${d.score} 分` : d.level;
+    /* 展示有效项目的归一化权重，旧报告缺少权重时均分显示。 */
+    dimensionChartItems(d) {
+      const items = d.indicators || [];
+      const totalWeight = items.reduce((sum, item) => sum + (item.weight ?? 1), 0);
+      return items.map((item) => ({
+        name: item.name, score: item.score, ref: item.ref, raw: this.rawText(item),
+        weight: totalWeight > 0 ? (item.weight ?? 1) * 100 / totalWeight : 100 / items.length,
+        originalWeight: item.weight,
+      }));
     },
+    formatNumber(value) { return value == null ? '—' : Number(value.toFixed(2)); },
     /* 成绩原值：纯数字时带上单位 */
     rawText(i) {
       const raw = String(i.raw ?? '').trim();

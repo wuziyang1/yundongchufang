@@ -1,6 +1,7 @@
 """体质画像输出契约（档案理解能力的产物）。
 
-得分、等级、学年总分由代码按知识库里的《国家学生体质健康标准》查表得到（assessment 里的 S 条目），
+单项得分、等级、学年总分来自国标查表（assessment 里的 S 条目），
+身体素质评分使用项目配置权重，符合年级的北京中考赋分按国标总分测算。
 模型只写解读文字：各维度的说明、综合评价的文字、优势与短板、健康关注点。
 """
 
@@ -23,6 +24,11 @@ class BasicEvaluation(BaseModel):
     weight_kg: float | None = None
     bmi: float | None = None
     bmi_evaluation: str = ""  # 国标体重指数评分表的等级词：正常 / 低体重 / 超重 / 肥胖
+    left_vision: str = ""
+    right_vision: str = ""
+    left_near_vision: str = ""
+    right_near_vision: str = ""
+    spine: str = ""
     bmi_ref: str = ""  # 对应的 S 条目编号
 
 
@@ -35,6 +41,7 @@ class DimensionIndicator(BaseModel):
     level: str = ""
     score: int | None = None
     ref: str = ""  # 对应的 S 条目编号；旧版留档没有
+    weight: float | None = None  # 该项目在此维度的原始权重（%）
 
 
 class FitnessDimension(BaseModel):
@@ -43,8 +50,9 @@ class FitnessDimension(BaseModel):
     dimension: str
     indicators: list[DimensionIndicator] = Field(default_factory=list)
     level: str = ""
-    # 维度得分：一个项目时就是它的得分，多个项目时按国标权重加权平均
+    # 维度得分：按有效项目的权重归一化计算
     score: float | None = None
+    coverage: float | None = None  # 有效原始权重之和（%）；旧版留档为空
     missing: list[str] = Field(default_factory=list)  # 该维度必测但没有成绩的项目
     basis: str = ""  # 模型写的解读
 
@@ -57,6 +65,18 @@ class Weakness(BaseModel):
     reason: str = ""
 
 
+class BeijingExamEstimate(BaseModel):
+    score: float | None = None  # 当前国标体质成绩折算，满分10分
+
+
+class ScoreItem(BaseModel):
+    name: str
+    score: int | None = None
+    weight: float
+    contribution: float | None = None
+    bonus: int = 0
+
+
 class OverallEvaluation(BaseModel):
     model_config = ConfigDict(extra="allow")
 
@@ -66,6 +86,8 @@ class OverallEvaluation(BaseModel):
     bonus: int = 0
     score_basis: str = ""  # 总分的算式，或不能计算的原因
     score_source: str = ""  # 权重表出处
+    score_items: list[ScoreItem] = Field(default_factory=list)  # 国标总分的单项计分明细
+    beijing_exam: BeijingExamEstimate | None = None  # 仅四、六、八年级显示
     summary: str = ""
     strengths: list[str] = Field(default_factory=list)
     weaknesses: list[Weakness] = Field(default_factory=list)
