@@ -1,0 +1,61 @@
+.qa-link, .qa button {
+  font: inherit; color: #125b83; background: transparent; border: none;
+  border-radius: 6px; cursor: pointer; padding: 4px 8px;
+}
+.qa-link { font-size: 13px; border: 1px solid #c6dfeb; background: #f1f8fc; line-height: 1.45; white-space: nowrap; flex-shrink: 0; }
+.dim-name .qa-link { margin-left: 8px; }
+.qa-link:hover, .qa button:hover { background: #e0f2fc; }
+.qa button:disabled { opacity: .5; cursor: default; }
+dialog.qa {
+  position: fixed; inset: 0 0 0 auto; margin: 0; width: min(450px, 100vw);
+  height: 100dvh; max-width: 100vw; max-height: 100dvh;
+  background: #f4f7fb; color: #1b3549; padding: 0; border: none;
+  box-shadow: -8px 0 36px #1536531f; font-size: 15px; line-height: 1.65;
+}
+.qa::backdrop { background: #17325033; }
+.qa-layout { height: 100%; display: flex; flex-direction: column; }
+.qa-bar, .qa form, .qa-options { display: flex; align-items: center; gap: 8px; }
+.qa-bar, .qa footer { padding: 16px 20px; background: white; }
+.qa-bar { border-bottom: 1px solid #dce5ee; }
+.qa-bar div { flex: 1; }
+.qa-bar strong, .qa-welcome strong { font-size: 18px; }
+.qa small { display: block; color: #61788a; font-size: 12px; }
+.qa .qa-close { font-size: 24px; line-height: 1; }
+.qa-offline { padding: 7px 20px; font-size: 13px; }
+.qa-offline { background: #fff6de; color: #7d5716; }
+.qa-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px; overflow-wrap: anywhere; }
+.qa-welcome { margin: 12% 0; }
+.qa-welcome p { margin: 4px 0; color: #536c7e; }
+.qa article { margin: 0 0 16px; padding: 12px 15px; border-radius: 14px 14px 14px 3px; background: white; }
+.qa .qa-user { width: fit-content; max-width: 85%; background: #155d86; color: white; margin-left: auto; border-radius: 14px 14px 3px; }
+.qa-text { white-space: pre-wrap; }
+.qa-badge { display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 999px; background: #edf5fb; color: #165171; font-size: 12px; font-weight: 600; }
+.qa-steps-box { border-top: none !important; padding-top: 0 !important; margin: 0 0 8px !important; font-size: 12px; color: #536c7e; }
+.qa-steps-box summary { color: #536c7e; font-size: 12px; }
+.qa-steps { list-style: none; margin: 4px 0 8px; padding: 6px 10px; background: #f6f9fc; border-radius: 8px; font-size: 12px; color: #42596d; }
+.qa-steps li { display: flex; align-items: baseline; gap: 6px; line-height: 1.6; }
+.qa-step-icon { width: 14px; text-align: center; flex-shrink: 0; font-weight: 700; }
+.qa-steps li.is-done .qa-step-icon { color: #1f7a4c; }
+.qa-steps li.is-running .qa-step-icon { color: #155d86; animation: qa-spin 1.1s linear infinite; }
+.qa-steps li.is-error .qa-step-icon { color: #9c332a; }
+.qa-step-label { flex: 1; }
+.qa-step-ms { color: #7a8fa0; font-size: 11px; flex-shrink: 0; }
+@keyframes qa-spin { to { transform: rotate(360deg); } }
+.qa details, .qa article small { margin-top: 10px; }
+.qa details { border-top: 1px solid #e3edf2; font-size: 13px; padding-top: 8px; }
+.qa summary { cursor: pointer; color: #105780; }
+.qa details .qa-text { padding: 8px 0; color: #42596d; }
+.qa footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); border-top: 1px solid #dce5ee; }
+.qa-error { color: #9c332a; }
+.qa-options { flex-wrap: wrap; margin-bottom: 12px; }
+.qa-options button { font-size: 13px; border: 1px solid #c6dfeb; border-radius: 14px; }
+.qa form { padding: 9px; border: 1px solid #adbfcc; border-radius: 12px; align-items: flex-end; flex-wrap: wrap; }
+.qa form:focus-within { outline: 2px solid #2874a0; }
+.qa-reference { display: flex; align-items: center; gap: 6px; flex-basis: 100%; min-width: 0; }
+.qa-quote { margin: 0; padding: 4px 8px; border-left: 3px solid #82b1cc; border-radius: 4px; background: #edf5fb; color: #165171; font-size: 13px; overflow-wrap: anywhere; }
+.qa-reference .qa-quote { flex: 1; min-width: 0; }
+.qa .qa-reference button, .qa .qa-reference button:hover { color: #165171; background: transparent; padding: 2px 8px; font-size: 19px; }
+.qa-user .qa-quote { margin-bottom: 6px; background: #ffffff20; border-color: #a7d2ea; color: white; }
+.qa textarea { flex: 1; resize: none; font: inherit; background: transparent; color: inherit; border: none; min-width: 0; outline: none; }
+.qa form button, .qa form button:hover { background: #155d86; color: white; padding: 6px 13px; }
+@media print { .qa-link, dialog.qa, .qa::backdrop { display: none !important; } }

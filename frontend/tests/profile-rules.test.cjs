@@ -36,7 +36,7 @@ test('视力标签能打开各眼对应依据，原有总分弹窗兼容', () =>
   let config;
   vm.runInNewContext(fs.readFileSync(require.resolve('../profile.js'),'utf8'), {
     Vue:{ createApp(app) { config=app; return {mount(){}}; } },
-    AiPanelMixin:{}, ProfileRules:rules,
+    AiPanelMixin:{}, QaPanel:{}, ProfileRules:rules,
   });
   const rows = config.computed.observationRows.call({
     basic:{age:12,left_vision:'4.6',right_vision:'5.0',left_near_vision:'1.0',right_near_vision:'0.8'},

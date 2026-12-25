@@ -8,6 +8,7 @@
 <script src="https://unpkg.com/marked@12.0.2/marked.min.js"></script>
 <link rel="stylesheet" href="./static/report.css?v=20261201k" />
 <link rel="stylesheet" href="./static/profile.css?v=20261222r4" />
+<link rel="stylesheet" href="./static/qa-panel.css?v=1" />
 </head>
 <body>
 <div id="profile">
@@ -22,6 +23,8 @@
     <span class="tb-stage" v-if="generating">{{ stage }}</span>
     <span class="tb-stage" v-else-if="loading">正在载入…</span>
     <span class="tb-spacer"></span>
+    <button v-if="selectedId || demoCase" :disabled="loading || generating" class="tb-btn primary"
+            @click="aiOpen = false; $refs.qa.open()">问问我的画像</button>
     <button class="tb-btn" :disabled="!hasData || generating" @click="exportPdf"
             title="把当前档案理解报告存为 PDF 文件：打印对话框里选择「存储为 PDF」">导出 PDF</button>
   </div>
@@ -117,8 +120,12 @@
               {{ group.name }}
             </h4>
             <div class="dim-grid">
-              <div class="dim-card" v-for="d in group.dimensions" :key="d.dimension">
-                <div class="dim-name">{{ dimensionLabel(d) }}</div>
+              <div class="dim-card" v-for="d in group.dimensions" :key="d.dimension"
+                   :data-qa-anchor="[d.dimension, ...d.indicators.map(i => i.name)].join('|')">
+                <div class="dim-name">{{ dimensionLabel(d) }}
+                  <button class="qa-link" v-if="!generating"
+                    @click="aiOpen = false; $refs.qa.open({ indicator: d.dimension }, d.indicators.map(i => qaScore(i)).join('；'))">问这一项</button>
+                </div>
                 <score-area-chart class="dim-plot" v-if="d.indicators.length" :items="dimensionChartItems(d)" compact @select="openRef"></score-area-chart>
                 <div class="dim-plot dim-empty" v-else><div class="dim-bar"></div><span>暂无有效测试成绩</span></div>
                 <div class="dim-result">
@@ -232,12 +239,15 @@
         <button class="mp-close" type="button" @click="closeRef" aria-label="关闭">×</button>
       </div>
       <div class="ev-body">{{ refCard.text }}</div>
+      <button class="qa-link" v-if="!generating && factMap[refCard.id]"
+        @click="aiOpen = false; $refs.qa.open({ indicator: factMap[refCard.id].name }, qaScore(factMap[refCard.id], false)); closeRef()">问这一指标</button>
       <div class="vision-sources" v-if="refCard.sources">
         <a v-for="source in refCard.sources" :key="source.url" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>
       </div>
     </div>
   </div>
 
+  <qa-panel v-if="(selectedId || demoCase) && !generating" ref="qa" :student="demoCase ? '@' + demoCase : selectedId" page="profile"></qa-panel>
   <!-- 右侧 AI 输出抽屉：生成时展示模型实时输出 -->
   <div class="ai-drawer" :class="{ open: aiOpen }">
     <div class="ai-head">
@@ -266,6 +276,7 @@
 <script src="./static/sse.js?v=20261118"></script>
 <script src="./static/ai-panel.js?v=20261118"></script>
 <script src="./static/profile-rules.js?v=20261222r4"></script>
-<script src="./static/profile.js?v=20261222r4"></script>
+<script src="./static/qa-panel.js?v=1"></script>
+<script src="./static/profile.js?v=qa1"></script>
 </body>
 </html>

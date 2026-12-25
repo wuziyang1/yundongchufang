@@ -16,13 +16,23 @@ class Settings:
     """进程级配置，启动时读取一次。"""
 
     llm_provider: str = os.getenv("LLM_PROVIDER", "anthropic_compatible").strip().lower()
+    # 仅控制报告问答，画像评分和处方生成仍沿用原知识库要求。
+    qa_rag_enabled: bool = os.getenv("QA_RAG_ENABLED", "true").strip().lower() == "true"
+    qa_routing: str = os.getenv("QA_ROUTING", "native").strip().lower()
+    qa_router_model: str = os.getenv("QA_ROUTER_MODEL", "").strip()
+    qa_stream: bool = os.getenv("QA_STREAM", "true").strip().lower() == "true"
 
-    # 智谱 Anthropic 兼容端点（对话模型唯一端点）
+    # 智谱 Anthropic 兼容端点（对话模型默认配置）
     anthropic_base_url: str = os.getenv(
         "ANTHROPIC_COMPAT_BASE_URL", "https://open.bigmodel.cn/api/anthropic"
     ).strip()
     anthropic_api_key: str = os.getenv("ANTHROPIC_COMPAT_API_KEY", "").strip()
     anthropic_model: str = os.getenv("ANTHROPIC_COMPAT_MODEL", "glm-5.3").strip()
+
+    # OpenAI 兼容端点（/v1/chat/completions）；未单独填写时回落到上面的 ANTHROPIC_COMPAT_* 配置
+    openai_base_url: str = os.getenv("OPENAI_COMPAT_BASE_URL", "").strip() or anthropic_base_url
+    openai_api_key: str = os.getenv("OPENAI_COMPAT_API_KEY", "").strip() or anthropic_api_key
+    openai_model: str = os.getenv("OPENAI_COMPAT_MODEL", "").strip() or anthropic_model
 
     # 嵌入服务，默认智谱 embedding-3；EMBEDDING_API_URL 是完整接口地址，代码直接调用。
     # 密钥独立于对话模型。查询向量必须与知识库入库时的模型、维度一致（默认 embedding-3、1024 维）。
@@ -97,7 +107,17 @@ class Settings:
     def active_model(self) -> str:
         if self.llm_provider == "anthropic_compatible":
             return self.anthropic_model
+        if self.llm_provider == "openai_compatible":
+            return self.openai_model
         return "mock"
+
+    @property
+    def llm_offline(self) -> bool:
+        if self.llm_provider == "mock":
+            return True
+        if self.llm_provider == "openai_compatible":
+            return not self.openai_api_key
+        return not self.anthropic_api_key
 
 
 settings = Settings()

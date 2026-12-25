@@ -178,6 +178,12 @@ def _saved_view(student_id: str) -> dict[str, Any] | None:
     student = find_student(student_id)
     if student is None:
         return None
+    return saved_view_for(student)
+
+
+def saved_view_for(student: dict[str, Any]) -> dict[str, Any] | None:
+    """报告页和问答使用相同的筛查与留档规则。"""
+    student_id = student["student_id"]
     block = check_screening(student)
     saved = load_saved_result(student_id) or {}
     if not saved and block is None:

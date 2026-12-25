@@ -154,6 +154,7 @@ const DEFAULT_FORM = {
 
 createApp({
   mixins: [AiPanelMixin, IntakeFormMixin],
+  components: { QaPanel },
 
   data() {
     return {
@@ -336,6 +337,7 @@ createApp({
             (b.items || []).forEach((it, ii) => {
               const category = this.categoryOf(it);
               pills.push({
+                week: w.week, day: d.day,
                 key: `${w.week}-${d.day}-${bi}-${ii}`,
                 id: it.exercise_id,
                 name: it.name,
@@ -474,12 +476,12 @@ createApp({
       if (e.target.closest('.move-pop, .ev-pop') || e.target.closest('.sd-items .pill')) return;
       this.closePop();
     });
-    // 滚动收起弹层只针对页面滚动；弹层自身内容超高时的内部滚动（scroll 不冒泡但会被
-    // window 捕获监听收到）不能收起，否则卡片里一滚就消失
+    // 点击动作前浏览器可能刚把课表滚进视口，延迟到达的滚动事件不应关闭新弹层。
     window.addEventListener('scroll', (e) => {
       if (!this.pop.show) return;
       if (e.target instanceof Element && e.target.closest('.move-pop')) return;
       if (this.refPop) return;
+      if (e.target === document && window.scrollY === this.pop.scrollY) return;
       this.closePop();
     }, true);
     // Esc 关闭依据卡片
@@ -825,9 +827,11 @@ createApp({
     /* fixed 定位：贴着标签下方弹出，靠近视口底部时翻到上方 */
     placePop(evt) {
       const r = evt.currentTarget.getBoundingClientRect();
+      this.pop.scrollY = window.scrollY;
       const width = 340;
       this.pop.x = Math.max(8, Math.min(r.left, window.innerWidth - width - 12));
-      this.pop.up = r.bottom > window.innerHeight - 330;
+      this.pop.up = r.top > window.innerHeight - r.bottom;
+      this.pop.maxHeight = Math.max(120, Math.min(380, (this.pop.up ? r.top : window.innerHeight - r.bottom) - 16));
       this.pop.y = this.pop.up ? r.top - 8 : r.bottom + 8;
     },
     /* 动作详情弹层只由点击触发（悬停不弹出） */

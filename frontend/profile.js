@@ -88,7 +88,7 @@ const ScoreAreaChart = {
 };
 
 createApp({
-  components: { ScoreAreaChart },
+  components: { ScoreAreaChart, QaPanel },
   mixins: [AiPanelMixin],
 
   data() {
@@ -428,6 +428,10 @@ createApp({
       }));
     },
     formatNumber(value) { return value == null ? '—' : Number(value.toFixed(2)); },
+    qaScore(item, showName = true) {
+      return [showName ? item.name : '', this.rawText(item), item.score == null ? '' : item.score + ' 分']
+        .filter(Boolean).join(' ');
+    },
     /* 成绩原值：纯数字时带上单位 */
     rawText(i) {
       const raw = String(i.raw ?? '').trim();

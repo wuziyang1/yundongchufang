@@ -1,6 +1,6 @@
 """LLM 接入层。
 
-对外只暴露 complete 与 stream 两个方法，业务代码不感知具体供应商。
+业务代码通过统一接口生成文本或请求工具。
 """
 
 from __future__ import annotations
@@ -122,6 +122,9 @@ class BaseProvider:
     async def complete(self, system: str, user: str, *, mock: MockPayload | None = None) -> str:
         raise NotImplementedError
 
+    async def select_tools(self, system: str, user: str, definitions: list[dict]) -> list[tuple[str, Any]]:
+        raise LLMError("当前模型未启用原生工具调用")
+
     async def stream(
         self, system: str, user: str, *, mock: MockPayload | None = None
     ) -> AsyncIterator[tuple[str, str]]:
@@ -143,17 +146,22 @@ class AnthropicCompatibleProvider(BaseProvider):
     """
 
     name = "anthropic_compatible"
+    supports_stream = True
 
-    def __init__(self, base_url: str, api_key: str, model: str) -> None:
+    def __init__(self, base_url: str, api_key: str, model: str, *, thinking_enabled: bool | None = None) -> None:
         from anthropic import APIError, AsyncAnthropic
 
         self.model = model
+        self._thinking = thinking_enabled
         self._api_error = APIError
         self._client = AsyncAnthropic(
             base_url=base_url,
             api_key=api_key,
             timeout=settings.timeout,
         )
+
+    def _thinking_enabled(self) -> bool:
+        return settings.thinking_enabled if self._thinking is None else self._thinking
 
     def _kwargs(self, system: str, user: str) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
@@ -162,10 +170,10 @@ class AnthropicCompatibleProvider(BaseProvider):
             "messages": [{"role": "user", "content": user}],
             "max_tokens": settings.max_tokens,
         }
-        if not settings.thinking_enabled:
+        if not self._thinking_enabled() and not self.model.lower().startswith("claude"):
             kwargs["thinking"] = {"type": "disabled"}
             # anthropic SDK 2.6 起 messages.create/stream 不再接受顶层 temperature，
-            # 只能经 extra_body 透传给上游；思考开启时上游也不接受自定义 temperature。
+            # 只能经 extra_body 透传给上游；思考开启或 Claude adaptive 模式下不传自定义 temperature。
             kwargs["extra_body"] = {"temperature": settings.temperature}
         return kwargs
 
@@ -182,6 +190,25 @@ class AnthropicCompatibleProvider(BaseProvider):
         return "".join(
             block.text for block in message.content if getattr(block, "type", "") == "text"
         )
+
+    async def select_tools(self, system: str, user: str, definitions: list[dict]) -> list[tuple[str, Any]]:
+        kwargs = self._kwargs(system, user)
+        is_claude = self.model.lower().startswith("claude")
+        thinking_on = is_claude or self._thinking_enabled()
+        kwargs.update(max_tokens=2048 if thinking_on else 768, tools=definitions,
+                      tool_choice={"type": "auto" if is_claude else "any"})
+        if not thinking_on:
+            kwargs["thinking"] = {"type": "disabled"}
+        try:
+            message = await self._client.messages.create(**kwargs)
+        except self._api_error as exc:
+            raise _service_error(exc) from exc
+        if message.stop_reason == "max_tokens":
+            raise ValueError("工具参数输出不完整")
+        calls = [(block.name, block.input) for block in message.content if block.type == "tool_use"]
+        if not calls:
+            raise ValueError("模型未返回原生工具调用")
+        return calls
 
     async def stream(
         self, system: str, user: str, *, mock: MockPayload | None = None
@@ -206,6 +233,119 @@ class AnthropicCompatibleProvider(BaseProvider):
             raise LLMTruncatedError(
                 f"输出被 max_tokens({settings.max_tokens}) 截断，"
                 f"已产出 {final.usage.output_tokens} token。请提高 LLM_MAX_TOKENS 或要求模型精简表述。"
+            )
+
+
+class OpenAICompatibleProvider(BaseProvider):
+    """OpenAI Chat Completions 兼容端点（/v1/chat/completions）。"""
+
+    name = "openai_compatible"
+    supports_stream = True
+
+    def __init__(self, base_url: str, api_key: str, model: str, *, thinking_enabled: bool | None = None) -> None:
+        from openai import APIError, AsyncOpenAI
+
+        self.model = model
+        self._thinking = thinking_enabled
+        self._api_error = APIError
+        normalized = base_url.strip().rstrip("/").removesuffix("/chat/completions")
+        if not normalized.endswith("/v1"):
+            normalized += "/v1"
+        self._client = AsyncOpenAI(
+            base_url=normalized,
+            api_key=api_key,
+            timeout=settings.timeout,
+        )
+
+    def _kwargs(self, system: str, user: str) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "max_tokens": settings.max_tokens,
+            "temperature": settings.temperature,
+        }
+        thinking_on = settings.thinking_enabled if self._thinking is None else self._thinking
+        if not thinking_on:
+            kwargs["extra_body"] = {"thinking": {"type": "disabled"}}
+        return kwargs
+
+    async def complete(self, system: str, user: str, *, mock: MockPayload | None = None) -> str:
+        try:
+            response = await self._client.chat.completions.create(**self._kwargs(system, user))
+        except self._api_error as exc:
+            raise _service_error(exc) from exc
+        choice = response.choices[0]
+        if choice.finish_reason == "length":
+            raise LLMTruncatedError(
+                f"输出被 max_tokens({settings.max_tokens}) 截断。"
+                "请提高 LLM_MAX_TOKENS 或要求模型精简表述。"
+            )
+        return choice.message.content or ""
+
+    async def select_tools(self, system: str, user: str, definitions: list[dict]) -> list[tuple[str, Any]]:
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": item["name"],
+                    "description": item["description"],
+                    "parameters": item["input_schema"],
+                },
+            }
+            for item in definitions
+        ]
+        kwargs = self._kwargs(system, user)
+        kwargs.update(max_tokens=768, temperature=0, tools=tools, tool_choice="required")
+        try:
+            response = await self._client.chat.completions.create(**kwargs)
+        except self._api_error as exc:
+            raise _service_error(exc) from exc
+        choice = response.choices[0]
+        if choice.finish_reason == "length":
+            raise ValueError("工具参数输出不完整")
+        tool_calls = choice.message.tool_calls or []
+        if not tool_calls:
+            raise ValueError("模型未返回原生工具调用")
+        calls: list[tuple[str, Any]] = []
+        for call in tool_calls:
+            raw_args = call.function.arguments or "{}"
+            try:
+                parsed = json.loads(raw_args)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"工具参数 JSON 解析失败：{exc}") from exc
+            calls.append((call.function.name, parsed))
+        return calls
+
+    async def stream(
+        self, system: str, user: str, *, mock: MockPayload | None = None
+    ) -> AsyncIterator[tuple[str, str]]:
+        kwargs = self._kwargs(system, user)
+        kwargs["stream"] = True
+        finish_reason = None
+        try:
+            stream = await self._client.chat.completions.create(**kwargs)
+            async for chunk in stream:
+                if not chunk.choices:
+                    continue
+                choice = chunk.choices[0]
+                if choice.finish_reason:
+                    finish_reason = choice.finish_reason
+                delta = choice.delta
+                reasoning = getattr(delta, "reasoning_content", None)
+                if reasoning:
+                    yield ("thinking", reasoning)
+                if delta.content:
+                    yield ("text", delta.content)
+        except self._api_error as exc:
+            raise _service_error(exc) from exc
+
+        if finish_reason == "length":
+            raise LLMTruncatedError(
+                f"输出被 max_tokens({settings.max_tokens}) 截断。"
+                "请提高 LLM_MAX_TOKENS 或要求模型精简表述。"
             )
 
 
@@ -234,6 +374,7 @@ class MockProvider(BaseProvider):
 
 
 _provider: BaseProvider | None = None
+_router_provider: BaseProvider | None = None
 
 
 def get_provider() -> BaseProvider:
@@ -254,8 +395,48 @@ def get_provider() -> BaseProvider:
             api_key=settings.anthropic_api_key,
             model=settings.anthropic_model,
         )
+    elif provider == "openai_compatible":
+        if not settings.openai_api_key:
+            raise LLMError(
+                "未配置 OPENAI_COMPAT_API_KEY（或 ANTHROPIC_COMPAT_API_KEY）。请在 backend/.env 中填入密钥。"
+            )
+        _provider = OpenAICompatibleProvider(
+            base_url=settings.openai_base_url,
+            api_key=settings.openai_api_key,
+            model=settings.openai_model,
+        )
     else:
         raise LLMError(
-            f"未知的 LLM_PROVIDER：{provider}。可选 anthropic_compatible / mock。"
+            f"未知的 LLM_PROVIDER：{provider}。可选 anthropic_compatible / openai_compatible / mock。"
         )
     return _provider
+
+
+def get_router_provider() -> BaseProvider:
+    """返回问答路由专用的快模型；未配置或与主模型相同时复用主模型。"""
+    global _router_provider
+    if not settings.qa_router_model or settings.llm_provider == "mock" or settings.qa_router_model == settings.active_model:
+        return get_provider()
+    if _router_provider is not None and getattr(_router_provider, "model", "") == settings.qa_router_model:
+        return _router_provider
+    if settings.llm_provider == "anthropic_compatible":
+        if not settings.anthropic_api_key:
+            return get_provider()
+        _router_provider = AnthropicCompatibleProvider(
+            base_url=settings.anthropic_base_url,
+            api_key=settings.anthropic_api_key,
+            model=settings.qa_router_model,
+            thinking_enabled=False,
+        )
+        return _router_provider
+    if settings.llm_provider == "openai_compatible":
+        if not settings.openai_api_key:
+            return get_provider()
+        _router_provider = OpenAICompatibleProvider(
+            base_url=settings.openai_base_url,
+            api_key=settings.openai_api_key,
+            model=settings.qa_router_model,
+            thinking_enabled=False,
+        )
+        return _router_provider
+    return get_provider()

@@ -7,6 +7,7 @@
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script src="https://unpkg.com/marked@12.0.2/marked.min.js"></script>
 <link rel="stylesheet" href="./static/report.css?v=20261201k" />
+<link rel="stylesheet" href="./static/qa-panel.css?v=1" />
 </head>
 <body>
 <div id="report">
@@ -21,6 +22,8 @@
             @click="aiOpen = !aiOpen">AI 过程</button>
     <span class="tb-stage" v-if="generating">{{ stage }}</span>
     <span class="tb-spacer"></span>
+    <button class="tb-btn primary" v-if="selectedId && !showForm && !generating"
+            @click="aiOpen = false; $refs.qa.open()">问问我的处方</button>
     <button class="tb-btn" v-if="!showForm" :disabled="!hasData || generating" @click="exportPdf"
             title="把当前处方报告存为 PDF 文件：打印对话框里选择「存储为 PDF」">导出 PDF</button>
   </div>
@@ -321,13 +324,14 @@
             </div>
 
             <!-- 四周都渲染，页面上只显示选中的一周；导出 PDF 时四周全部展开 -->
-            <div class="week-panel" v-for="w in schedule" :key="w.week" v-show="activeWeek === w.week">
+            <div class="week-panel" v-for="w in schedule" :key="w.week" v-show="activeWeek === w.week" :data-qa-anchor="w.week">
               <div class="week-card">
                 <div class="wk-head">
                   <strong>{{ w.title }}</strong>
                   <span class="wk-phase" v-if="w.phase">{{ w.phase }}</span>
                   <em class="sd-level" :class="w.levelCls" v-if="w.level">{{ w.level }}</em>
                   <span class="wk-load" v-if="w.load">{{ w.load }}</span>
+                  <button class="qa-link" v-if="!generating" @click="aiOpen = false; $refs.qa.open({ week: w.week }, [w.phase, w.load].filter(Boolean).join(' · '))">问这一周</button>
                 </div>
                 <p class="wk-focus" v-if="w.focus">{{ w.focus }}</p>
                 <p class="sd-why" v-if="w.levelNote"><span>强度感受</span>{{ w.levelNote }}</p>
@@ -345,15 +349,18 @@
                     <tr><th>日期</th><th>训练安排</th><th>时长</th></tr>
                   </thead>
                   <tbody>
-                    <tr v-for="d in w.days" :key="d.key" :class="{ rest: d.rest }">
+                    <tr v-for="d in w.days" :key="d.key" :class="{ rest: d.rest }" :data-qa-anchor="d.key">
                       <td class="sd-day">
                         <strong>{{ d.day }}</strong>
                         <span>{{ d.theme }}</span>
+                        <button class="qa-link" v-if="!generating"
+                          @click="aiOpen = false; $refs.qa.open({ week: w.week, day: d.day }, [d.theme, d.rest ? '' : d.minutes].filter(Boolean).join(' · '))">问这天</button>
                       </td>
                       <td class="sd-items">
                         <template v-for="(p, pi) in d.pills" :key="p.key">
                           <button type="button"
                                   class="pill" :class="['pill-' + p.cls, { 'pill-unverified': p.unverified }]"
+                                  :aria-expanded="pop.show && pop.pill?.key === p.key"
                                   @click="pillClick($event, p)">
                             {{ p.name }}<i v-if="p.dosage"> · {{ p.dosage }}</i><em v-if="p.unverified">待核实</em><b v-if="p.risk" class="pill-risk" :class="'lv-' + riskCls(p.risk.level)" title="这个动作有风险提示，点开查看">!</b>
                           </button>
@@ -419,9 +426,11 @@
   </div>
   <!-- 动作详情弹层：点击课表里的动作标签弹出 -->
   <div class="move-pop" :class="{ up: pop.up }" v-if="pop.show && pop.pill"
-       :style="{ left: pop.x + 'px', top: pop.y + 'px' }">
+       :style="{ left: pop.x + 'px', top: pop.y + 'px', maxHeight: pop.maxHeight + 'px' }">
     <div class="mp-head">
       <strong>{{ pop.pill.name }}</strong>
+      <button class="qa-link" v-if="!generating"
+        @click="aiOpen = false; $refs.qa.open({ week: pop.pill.week, day: pop.pill.day, exercise: pop.pill.name }, pop.pill.unverified ? '待核实' : pop.pill.dosage); closePop()">问这个动作</button>
       <em class="pill" :class="'pill-' + pop.pill.cls">{{ pop.pill.category || '动作' }}</em>
       <button class="mp-close" type="button" v-if="pop.pinned" @click="closePop">×</button>
     </div>
@@ -489,6 +498,8 @@
   </div>
 
   <!-- 右侧 AI 输出抽屉：生成时展示模型实时输出 -->
+  <qa-panel v-if="selectedId && !showForm && !generating" ref="qa" :student="selectedId" page="report"
+            :week="activeWeek" @week-change="weekFilter = $event"></qa-panel>
   <div class="ai-drawer" :class="{ open: aiOpen }">
     <div class="ai-head">
       <span class="ai-dot" :class="{ live: generating }"></span>
@@ -524,6 +535,7 @@
 <script src="./static/sse.js?v=20261118"></script>
 <script src="./static/ai-panel.js?v=20261118"></script>
 <script src="./static/intake-form.js?v=20261222lp"></script>
-<script src="./static/report.js?v=20261222lp"></script>
+<script src="./static/qa-panel.js?v=1"></script>
+<script src="./static/report.js?v=qa1"></script>
 </body>
 </html>
